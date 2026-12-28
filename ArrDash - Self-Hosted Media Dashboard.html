@@ -639,6 +639,72 @@
                     state.stats = { speed: '0 MB/s', diskFreeGB: 0, sonarrEpisodes: 0, radarrMovies: 0 };
                     const failed = [];
 
+                    const serviceMeta = [
+                        { id: 'sonarr', name: 'Sonarr', apiVer: 'v3', color: 'text-sonarr', border: 'border-blue-500/30', bg: 'bg-blue-500/10' },
+                        { id: 'radarr', name: 'Radarr', apiVer: 'v3', color: 'text-radarr', border: 'border-amber-500/30', bg: 'bg-amber-500/10' },
+                        { id: 'lidarr', name: 'Lidarr', apiVer: 'v1', color: 'text-lidarr', border: 'border-emerald-500/30', bg: 'bg-emerald-500/10' },
+                        { id: 'readarr', name: 'Readarr', apiVer: 'v1', color: 'text-readarr', border: 'border-red-500/30', bg: 'bg-red-500/10' },
+                        { id: 'prowlarr', name: 'Prowlarr', apiVer: 'v1', color: 'text-prowlarr', border: 'border-orange-500/30', bg: 'bg-orange-500/10' },
+                        { id: 'sabnzbd', name: 'SABnzbd', apiVer: 'sab', color: 'text-sabnzbd', border: 'border-cyan-500/30', bg: 'bg-cyan-500/10' }
+                    ];
+
+                    for (const meta of serviceMeta) {
+                        const url = (config[`${meta.id}_url`] || '').trim();
+                        const key = (config[`${meta.id}_key`] || '').trim();
+                        if (!url || !key) continue;
+
+                        if (meta.id === 'sabnzbd') {
+                            try {
+                                const cleanSabUrl = url.replace(/\/+$/, '').replace(/\/api$/i, '');
+                                const res = await fetch(`${cleanSabUrl}/api?mode=queue&output=json&apikey=${encodeURIComponent(key)}`);
+                                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                                const data = await res.json();
+                                const q = data.queue || {};
+                                state.stats.speed = q.speed ? `${q.speed}B/s` : '0 MB/s';
+                                const diskFree = parseFloat(q.diskspace1 || q.diskspace2 || 0);
+                                if (!isNaN(diskFree)) state.stats.diskFreeGB = Math.round(diskFree);
+                                state.services.push({
+                                    id: meta.id, name: meta.name,
+                                    version: q.version ? `v${q.version}` : 'Connected',
+                                    queue: (q.slots || []).length,
+                                    health: 'Healthy',
+                                    detail: q.speed ? `Speed: ${q.speed}B/s` : 'Idle',
+                                    color: meta.color, border: meta.border, bg: meta.bg
+                                });
+                            } catch (err) {
+                                failed.push(meta.name);
+                                state.services.push({
+                                    id: meta.id, name: meta.name, version: 'Error', queue: 0,
+                                    health: 'Failed', detail: err.message || 'Unreachable',
+                                    color: meta.color, border: meta.border, bg: meta.bg
+                                });
+                            }
+                        } else {
+                            try {
+                                const base = url.replace(/\/+$/, '');
+                                const headers = { 'X-Api-Key': key };
+                                const res = await fetch(`${base}/api/${meta.apiVer}/system/status`, { headers });
+                                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                                const data = await res.json();
+                                state.services.push({
+                                    id: meta.id, name: meta.name,
+                                    version: data.version ? `v${data.version}` : 'Connected',
+                                    queue: 0,
+                                    health: 'Healthy',
+                                    detail: data.appName ? `${data.appName} online` : 'Online',
+                                    color: meta.color, border: meta.border, bg: meta.bg
+                                });
+                            } catch (err) {
+                                if (!failed.includes(meta.name)) failed.push(meta.name);
+                                state.services.push({
+                                    id: meta.id, name: meta.name, version: 'Error', queue: 0,
+                                    health: 'Failed', detail: err.message || 'Unreachable',
+                                    color: meta.color, border: meta.border, bg: meta.bg
+                                });
+                            }
+                        }
+                    }
+
                     if (config.sonarr_url && config.sonarr_key) {
                         try {
                             const base = config.sonarr_url.replace(/\/$/, '');
