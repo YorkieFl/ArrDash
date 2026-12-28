@@ -205,39 +205,50 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MANUAL IMPORT MODAL (Sonarr & Radarr)                                 -->
+    <!-- REJECT OPTIONS MODAL                                                  -->
     <!-- ===================================================================== -->
-    <div id="manual-import-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-        <div class="bg-zinc-900 border border-zinc-700/80 rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+    <div id="reject-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-700/80 rounded-2xl w-full max-w-md flex flex-col shadow-2xl overflow-hidden">
             <div class="flex items-center justify-between px-6 py-4 border-b border-zinc-800 bg-zinc-925">
-                <div class="flex items-center gap-3 min-w-0">
-                    <div id="mi-modal-icon" class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"></div>
-                    <div class="min-w-0">
-                        <h2 id="mi-modal-title" class="text-base font-bold text-white truncate">Manual Import Mapping</h2>
-                        <p id="mi-modal-subtitle" class="text-xs text-zinc-400">Select the correct match to force import</p>
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+                        <i data-lucide="trash-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 id="reject-modal-title" class="text-base font-bold text-white">Reject Release</h2>
+                        <p class="text-xs text-zinc-400">Choose how to handle this rejection</p>
                     </div>
                 </div>
-                <button type="button" id="mi-close-btn" class="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+                <button type="button" id="reject-close-btn" class="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-
-            <div id="mi-modal-body" class="p-6 overflow-y-auto space-y-5 flex-1"></div>
-
-            <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-zinc-800 bg-zinc-925">
-                <button type="button" id="mi-payload-toggle" class="flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-200 transition-colors">
-                    <i data-lucide="code-2" class="w-4 h-4"></i>
-                    <span>Toggle API Payload</span>
-                </button>
-                <div class="flex items-center gap-2">
-                    <button type="button" id="mi-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors">
-                        Cancel
-                    </button>
-                    <button type="button" id="mi-force-btn" class="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold shadow-lg transition-all">
-                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                        <span id="mi-force-btn-text">Force Import</span>
-                    </button>
-                </div>
+            <div class="p-6 space-y-3 text-xs">
+                <label class="flex items-start gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer hover:border-zinc-700">
+                    <input type="checkbox" id="reject-remove-client" checked class="mt-0.5 w-4 h-4 rounded bg-zinc-900 border-zinc-700 text-rose-500">
+                    <span>
+                        <span class="block font-semibold text-white">Delete from download client</span>
+                        <span class="block text-zinc-400 mt-0.5">Removes the download and files from SABnzbd.</span>
+                    </span>
+                </label>
+                <label class="flex items-start gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer hover:border-zinc-700">
+                    <input type="checkbox" id="reject-blocklist" class="mt-0.5 w-4 h-4 rounded bg-zinc-900 border-zinc-700 text-amber-500">
+                    <span>
+                        <span class="block font-semibold text-white">Blocklist this release</span>
+                        <span class="block text-zinc-400 mt-0.5">Prevents *Arr from grabbing this exact release again.</span>
+                    </span>
+                </label>
+                <label class="flex items-start gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer hover:border-zinc-700">
+                    <input type="checkbox" id="reject-search-again" checked class="mt-0.5 w-4 h-4 rounded bg-zinc-900 border-zinc-700 text-blue-500">
+                    <span>
+                        <span class="block font-semibold text-white">Automatically search again</span>
+                        <span class="block text-zinc-400 mt-0.5">Triggers a new search for a replacement release.</span>
+                    </span>
+                </label>
+            </div>
+            <div class="flex items-center justify-end gap-2 px-6 py-4 border-t border-zinc-800 bg-zinc-925">
+                <button type="button" id="reject-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300">Cancel</button>
+                <button type="button" id="reject-confirm-btn" class="px-5 py-2 rounded-xl text-xs font-bold bg-rose-500 hover:bg-rose-400 text-white transition-colors">Confirm Reject</button>
             </div>
         </div>
     </div>
@@ -321,8 +332,8 @@
                 mode: 'demo',
                 sonarr_url: 'http://localhost:8989', sonarr_key: '', sonarr_folder: '/downloads/tv',
                 radarr_url: 'http://localhost:7878', radarr_key: '', radarr_folder: '/downloads/movies',
-                lidarr_url: 'http://localhost:8686', lidarr_key: '',
-                readarr_url: 'http://localhost:8787', readarr_key: '',
+                lidarr_url: 'http://localhost:8686', lidarr_key: '', lidarr_folder: '/downloads/music',
+                readarr_url: 'http://localhost:8787', readarr_key: '', readarr_folder: '/downloads/books',
                 prowlarr_url: 'http://localhost:9696', prowlarr_key: '',
                 sabnzbd_url: 'http://localhost:8080', sabnzbd_key: '',
             };
@@ -345,6 +356,7 @@
 
             // Active Manual Import Modal state
             let activeImportItems = []; // array of manualImport items (1 for single, >1 for batch)
+            let pendingRejectIds = [];
             let showPayloadPreview = false;
             let modalForm = {
                 seriesId: '',
@@ -382,54 +394,54 @@
 
                 state.sonarrSeries = [
                     {
-                        id: 101, title: 'Severance', year: 2022,
+                        id: 101, title: 'Bloopiverse', year: 2022,
                         episodes: [
-                            { id: 1011, season: 2, number: 7, title: 'Chikhai Bardo', airDate: '2025-02-28' },
-                            { id: 1012, season: 2, number: 8, title: 'Sweet Vitriol', airDate: '2025-03-07' },
-                            { id: 1013, season: 2, number: 9, title: 'The After Hours', airDate: '2025-03-14' },
-                            { id: 1014, season: 2, number: 10, title: 'Cold Harbor', airDate: '2025-03-21' }
+                            { id: 1011, season: 2, number: 7, title: 'Glimp Glorp', airDate: '2025-02-28' },
+                            { id: 1012, season: 2, number: 8, title: 'Snorfle Drift', airDate: '2025-03-07' },
+                            { id: 1013, season: 2, number: 9, title: 'Plibber Hour', airDate: '2025-03-14' },
+                            { id: 1014, season: 2, number: 10, title: 'Frobnicator Bay', airDate: '2025-03-21' }
                         ]
                     },
                     {
-                        id: 102, title: 'The Office (US)', year: 2005,
+                        id: 102, title: 'The Cubicle of Zarg', year: 2005,
                         episodes: [
-                            { id: 1021, season: 3, number: 10, title: 'A Benihana Christmas (Part 1)', airDate: '2006-12-14' },
-                            { id: 1022, season: 3, number: 11, title: 'A Benihana Christmas (Part 2)', airDate: '2006-12-14' },
-                            { id: 1023, season: 3, number: 12, title: 'Back from Vacation', airDate: '2007-01-04' }
+                            { id: 1021, season: 3, number: 10, title: 'A Wobblemas Special (Part 1)', airDate: '2006-12-14' },
+                            { id: 1022, season: 3, number: 11, title: 'A Wobblemas Special (Part 2)', airDate: '2006-12-14' },
+                            { id: 1023, season: 3, number: 12, title: 'Return from Blipsville', airDate: '2007-01-04' }
                         ]
                     },
                     {
-                        id: 103, title: 'Andor', year: 2022,
+                        id: 103, title: 'Zandorax', year: 2022,
                         episodes: [
-                            { id: 1031, season: 2, number: 1, title: 'One Year Later', airDate: '2025-04-22' },
-                            { id: 1032, season: 2, number: 2, title: 'Sagrona Teema', airDate: '2025-04-22' },
-                            { id: 1033, season: 2, number: 3, title: 'Harvest', airDate: '2025-04-22' }
+                            { id: 1031, season: 2, number: 1, title: 'One Blarg Later', airDate: '2025-04-22' },
+                            { id: 1032, season: 2, number: 2, title: 'Quibble Teema', airDate: '2025-04-22' },
+                            { id: 1033, season: 2, number: 3, title: 'Snarf Harvest', airDate: '2025-04-22' }
                         ]
                     },
                     {
-                        id: 104, title: 'Shōgun', year: 2024,
+                        id: 104, title: 'Shōglorp', year: 2024,
                         episodes: [
-                            { id: 1041, season: 1, number: 9, title: 'Crimson Sky', airDate: '2024-04-16' },
-                            { id: 1042, season: 1, number: 10, title: 'A Dream of a Dream', airDate: '2024-04-23' }
+                            { id: 1041, season: 1, number: 9, title: 'Crimson Blob', airDate: '2024-04-16' },
+                            { id: 1042, season: 1, number: 10, title: 'A Dream of a Flurp', airDate: '2024-04-23' }
                         ]
                     }
                 ];
 
                 state.radarrMovies = [
-                    { id: 201, title: 'Dune: Part Two', year: 2024 },
-                    { id: 202, title: 'Oppenheimer', year: 2023 },
-                    { id: 203, title: 'Blade Runner 2049', year: 2017 },
-                    { id: 204, title: 'The Brutalist', year: 2024 },
-                    { id: 205, title: 'Mickey 17', year: 2025 },
-                    { id: 206, title: 'Sinners', year: 2025 }
+                    { id: 201, title: 'Zorblax: Chronicles of Vex', year: 2024 },
+                    { id: 202, title: 'Flimflam Protocol', year: 2023 },
+                    { id: 203, title: 'Snickerdoodle 2049', year: 2017 },
+                    { id: 204, title: 'The Quibbler', year: 2024 },
+                    { id: 205, title: 'Bloop 17', year: 2025 },
+                    { id: 206, title: 'Wobblefrob', year: 2025 }
                 ];
 
                 state.manualImports = [
                     {
                         id: 'mi-1',
                         service: 'sonarr',
-                        filename: 'The.Office.S03E10-E11.Christmas.Special.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv',
-                        path: '/downloads/complete/tv/The.Office.S03E10-E11.Christmas.Special.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv',
+                        filename: 'The.Cubicle.of.Zarg.S03E10-E11.Wobblemas.Special.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv',
+                        path: '/downloads/complete/tv/The.Cubicle.of.Zarg.S03E10-E11.Wobblemas.Special.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv',
                         size: '4.12 GB',
                         quality: 'WEB-DL-1080p',
                         language: 'English',
@@ -440,20 +452,20 @@
                     {
                         id: 'mi-2',
                         service: 'radarr',
-                        filename: 'Dune.2.2024.REPACK.2160p.UHD.BluRay.REMUX.DV.HDR.TrueHD.7.1.Atmos.mkv',
-                        path: '/downloads/complete/movies/Dune.2.2024.REPACK.2160p.UHD.BluRay.REMUX.DV.HDR.TrueHD.7.1.Atmos.mkv',
+                        filename: 'Zorblax.2.2024.REPACK.2160p.UHD.BluRay.REMUX.DV.HDR.TrueHD.7.1.Atmos.mkv',
+                        path: '/downloads/complete/movies/Zorblax.2.2024.REPACK.2160p.UHD.BluRay.REMUX.DV.HDR.TrueHD.7.1.Atmos.mkv',
                         size: '54.8 GB',
                         quality: 'Bluray-2160p',
                         language: 'English',
                         releaseGroup: 'FraMeSToR',
-                        reasons: ['Movie match ambiguous ("Dune 2" vs "Dune: Part Two")'],
+                        reasons: ['Movie match ambiguous ("Zorblax 2" vs "Zorblax: Chronicles of Vex")'],
                         suggestedMovieId: 201
                     },
                     {
                         id: 'mi-3',
                         service: 'sonarr',
-                        filename: 'Severance.02x08.2160p.ATVP.WEB-DL.DV.HDR.H265-FLUX.mkv',
-                        path: '/downloads/complete/tv/Severance.02x08.2160p.ATVP.WEB-DL.DV.HDR.H265-FLUX.mkv',
+                        filename: 'Bloopiverse.02x08.2160p.ATVP.WEB-DL.DV.HDR.H265-FLUX.mkv',
+                        path: '/downloads/complete/tv/Bloopiverse.02x08.2160p.ATVP.WEB-DL.DV.HDR.H265-FLUX.mkv',
                         size: '7.84 GB',
                         quality: 'WEB-DL-2160p',
                         language: 'English',
@@ -464,8 +476,8 @@
                     {
                         id: 'mi-4',
                         service: 'radarr',
-                        filename: 'The.Brutalist.2025.1080p.AMZN.WEB-DL.DDP5.1.H.264-Kitsune.mkv',
-                        path: '/downloads/complete/movies/The.Brutalist.2025.1080p.AMZN.WEB-DL.DDP5.1.H.264-Kitsune.mkv',
+                        filename: 'The.Quibbler.2025.1080p.AMZN.WEB-DL.DDP5.1.H.264-Kitsune.mkv',
+                        path: '/downloads/complete/movies/The.Quibbler.2025.1080p.AMZN.WEB-DL.DDP5.1.H.264-Kitsune.mkv',
                         size: '9.41 GB',
                         quality: 'WEB-DL-1080p',
                         language: 'English',
@@ -476,8 +488,8 @@
                     {
                         id: 'mi-5',
                         service: 'sonarr',
-                        filename: 'Shogun.2024.Episode.10.FINALE.MULTi.1080p.WEB.H264.mkv',
-                        path: '/downloads/complete/tv/Shogun.2024.Episode.10.FINALE.MULTi.1080p.WEB.H264.mkv',
+                        filename: 'Shoglorp.2024.Episode.10.FINALE.MULTi.1080p.WEB.H264.mkv',
+                        path: '/downloads/complete/tv/Shoglorp.2024.Episode.10.FINALE.MULTi.1080p.WEB.H264.mkv',
                         size: '3.95 GB',
                         quality: 'WEB-DL-1080p',
                         language: 'Multi',
@@ -488,21 +500,21 @@
                 ];
 
                 state.queue = [
-                    { id: 'q1', service: 'sabnzbd', title: 'Andor.S02E01.2160p.DSNP.WEB-DL.DDP5.1.Atmos.DV.H.265-NTb', progress: 74, status: 'Downloading', size: '6.2 GB', eta: '00:48' },
-                    { id: 'q2', service: 'radarr', title: 'Sinners.2025.2160p.UHD.BluRay.REMUX.TrueHD.7.1', progress: 38, status: 'Downloading', size: '48.1 GB', eta: '08:12' },
-                    { id: 'q3', service: 'sonarr', title: 'The.Office.S03E10-E11.Christmas.Special.1080p.WEB-DL', progress: 100, status: 'Import Blocked', size: '4.12 GB', eta: 'Manual Action', manualImportId: 'mi-1' },
-                    { id: 'q4', service: 'radarr', title: 'Dune.2.2024.REPACK.2160p.UHD.BluRay.REMUX', progress: 100, status: 'Import Blocked', size: '54.8 GB', eta: 'Manual Action', manualImportId: 'mi-2' },
-                    { id: 'q5', service: 'lidarr', title: 'Radiohead - In Rainbows (2007) [24bit FLAC]', progress: 91, status: 'Downloading', size: '412 MB', eta: '00:05' },
-                    { id: 'q6', service: 'readarr', title: 'Brandon Sanderson - Wind and Truth (EPUB)', progress: 100, status: 'Importing', size: '18.4 MB', eta: 'Processing' }
+                    { id: 'q1', service: 'sabnzbd', title: 'Zandorax.S02E01.2160p.DSNP.WEB-DL.DDP5.1.Atmos.DV.H.265-NTb', progress: 74, status: 'Downloading', size: '6.2 GB', eta: '00:48' },
+                    { id: 'q2', service: 'radarr', title: 'Wobblefrob.2025.2160p.UHD.BluRay.REMUX.TrueHD.7.1', progress: 38, status: 'Downloading', size: '48.1 GB', eta: '08:12' },
+                    { id: 'q3', service: 'sonarr', title: 'The.Cubicle.of.Zarg.S03E10-E11.Wobblemas.Special.1080p.WEB-DL', progress: 100, status: 'Import Blocked', size: '4.12 GB', eta: 'Manual Action', manualImportId: 'mi-1' },
+                    { id: 'q4', service: 'radarr', title: 'Zorblax.2.2024.REPACK.2160p.UHD.BluRay.REMUX', progress: 100, status: 'Import Blocked', size: '54.8 GB', eta: 'Manual Action', manualImportId: 'mi-2' },
+                    { id: 'q5', service: 'lidarr', title: 'The Flurbles - Neon Sprockets (2007) [24bit FLAC]', progress: 91, status: 'Downloading', size: '412 MB', eta: '00:05' },
+                    { id: 'q6', service: 'readarr', title: 'B. Q. Snickerdoodle - Chronicles of Blorp (EPUB)', progress: 100, status: 'Importing', size: '18.4 MB', eta: 'Processing' }
                 ];
 
                 state.sabHistory = [
-                    { id: 'h1', name: 'Silo.S02E10.2160p.ATVP.WEB-DL.DDP5.1.Atmos.DV.H.265-NTb', category: 'tv', size: '6.42 GB', duration: '01:54', status: 'Completed', importStatus: 'Imported', date: 'Today, 19:15' },
-                    { id: 'h2', name: 'Oppenheimer.2023.2160p.UHD.BluRay.REMUX.TrueHD.7.1', category: 'movies', size: '68.1 GB', duration: '18:10', status: 'Completed', importStatus: 'Imported', date: 'Today, 18:40' },
-                    { id: 'h3', name: 'The.Office.S03E10-E11.Christmas.Special.1080p.WEB-DL', category: 'tv', size: '4.12 GB', duration: '01:02', status: 'Completed', importStatus: 'Pending Manual', date: 'Today, 17:55' },
-                    { id: 'h4', name: 'Dune.2.2024.REPACK.2160p.UHD.BluRay.REMUX', category: 'movies', size: '54.8 GB', duration: '13:45', status: 'Completed', importStatus: 'Pending Manual', date: 'Today, 17:12' },
-                    { id: 'h5', name: 'The.Bear.S03E04.1080p.HULU.WEB-DL.DDP5.1.H.264-FLUX', category: 'tv', size: '2.85 GB', duration: '00:48', status: 'Failed', importStatus: 'Failed', date: 'Yesterday, 23:14' },
-                    { id: 'h6', name: 'Mickey.17.2025.1080p.BluRay.x264-SPARKS', category: 'movies', size: '11.3 GB', duration: '03:22', status: 'Completed', importStatus: 'Imported', date: 'Yesterday, 21:05' }
+                    { id: 'h1', name: 'Gloop.Tube.S02E10.2160p.ATVP.WEB-DL.DDP5.1.Atmos.DV.H.265-NTb', category: 'tv', size: '6.42 GB', duration: '01:54', status: 'Completed', importStatus: 'Imported', date: 'Today, 19:15' },
+                    { id: 'h2', name: 'Flimflam.Protocol.2023.2160p.UHD.BluRay.REMUX.TrueHD.7.1', category: 'movies', size: '68.1 GB', duration: '18:10', status: 'Completed', importStatus: 'Imported', date: 'Today, 18:40' },
+                    { id: 'h3', name: 'The.Cubicle.of.Zarg.S03E10-E11.Wobblemas.Special.1080p.WEB-DL', category: 'tv', size: '4.12 GB', duration: '01:02', status: 'Completed', importStatus: 'Pending Manual', date: 'Today, 17:55' },
+                    { id: 'h4', name: 'Zorblax.2.2024.REPACK.2160p.UHD.BluRay.REMUX', category: 'movies', size: '54.8 GB', duration: '13:45', status: 'Completed', importStatus: 'Pending Manual', date: 'Today, 17:12' },
+                    { id: 'h5', name: 'The.Snorf.S03E04.1080p.HULU.WEB-DL.DDP5.1.H.264-FLUX', category: 'tv', size: '2.85 GB', duration: '00:48', status: 'Failed', importStatus: 'Failed', date: 'Yesterday, 23:14' },
+                    { id: 'h6', name: 'Bloop.17.2025.1080p.BluRay.x264-SPARKS', category: 'movies', size: '11.3 GB', duration: '03:22', status: 'Completed', importStatus: 'Imported', date: 'Yesterday, 21:05' }
                 ];
 
                 state.services = [
@@ -580,7 +592,14 @@
                     loadDemoData();
                     if (notify) showToast('Demo data refreshed', 'success');
                 } else {
-                    loadDemoData();
+                    // Clear all demo data when in Live API Mode
+                    state.queue = [];
+                    state.manualImports = [];
+                    state.sabHistory = [];
+                    state.services = [];
+                    state.sonarrSeries = [];
+                    state.radarrMovies = [];
+                    state.stats = { speed: '0 MB/s', diskFreeGB: 0, sonarrEpisodes: 0, radarrMovies: 0 };
                     const failed = [];
 
                     if (config.sonarr_url && config.sonarr_key) {
@@ -600,7 +619,7 @@
                                 const liveImports = miData
                                     .filter(f => f.rejections && f.rejections.length > 0)
                                     .map((f, idx) => ({
-                                        id: `live-s-${idx}`,
+                                        id: `live-s-${Date.now()}-${idx}`,
                                         service: 'sonarr',
                                         filename: f.name || f.relativePath || 'Unknown file',
                                         path: f.path || '',
@@ -611,12 +630,7 @@
                                         reasons: (f.rejections || []).map(r => r.reason || 'Mismatch'),
                                         suggestedSeriesId: f.series?.id || ''
                                     }));
-                                if (liveImports.length > 0) {
-                                    state.manualImports = [
-                                        ...state.manualImports.filter(x => x.service !== 'sonarr'),
-                                        ...liveImports
-                                    ];
-                                }
+                                state.manualImports.push(...liveImports);
                             }
                         } catch (err) {
                             failed.push('Sonarr');
@@ -627,20 +641,22 @@
                         try {
                             const base = config.radarr_url.replace(/\/$/, '');
                             const headers = { 'X-Api-Key': config.radarr_key };
-                            const [movRes, miRes] = await Promise.all([
+                            const [moviesRes, miRes] = await Promise.all([
                                 fetch(`${base}/api/v3/movie`, { headers }),
                                 fetch(`${base}/api/v3/manualimport?folder=${encodeURIComponent(config.radarr_folder || '/downloads/movies')}&filterExistingFiles=true`, { headers })
                             ]);
-                            if (movRes.ok) {
-                                const mData = await movRes.json();
-                                state.radarrMovies = mData.map(m => ({ id: m.id, title: m.title, year: m.year }));
+                            if (moviesRes.ok) {
+                                const mData = await moviesRes.json();
+                                state.radarrMovies = mData
+                                    .map(m => ({ id: m.id, title: m.title, year: m.year }))
+                                    .sort((a, b) => a.title.localeCompare(b.title));
                             }
                             if (miRes.ok) {
                                 const miData = await miRes.json();
                                 const liveImports = miData
                                     .filter(f => f.rejections && f.rejections.length > 0)
                                     .map((f, idx) => ({
-                                        id: `live-r-${idx}`,
+                                        id: `live-r-${Date.now()}-${idx}`,
                                         service: 'radarr',
                                         filename: f.name || f.relativePath || 'Unknown file',
                                         path: f.path || '',
@@ -651,70 +667,41 @@
                                         reasons: (f.rejections || []).map(r => r.reason || 'Mismatch'),
                                         suggestedMovieId: f.movie?.id || ''
                                     }));
-                                if (liveImports.length > 0) {
-                                    state.manualImports = [
-                                        ...state.manualImports.filter(x => x.service !== 'radarr'),
-                                        ...liveImports
-                                    ];
-                                }
+                                state.manualImports.push(...liveImports);
                             }
                         } catch (err) {
                             failed.push('Radarr');
                         }
                     }
 
-                    if (config.sabnzbd_url && config.sabnzbd_key) {
-                        try {
-                            // Plain, headerless GET request to avoid CORS preflight rejection from SABnzbd
-                            const cleanSabUrl = config.sabnzbd_url.replace(/\/+$/, '').replace(/\/api$/i, '');
-                            const [qRes, hRes] = await Promise.all([
-                                fetch(`${cleanSabUrl}/api?mode=queue&output=json&apikey=${encodeURIComponent(config.sabnzbd_key)}`),
-                                fetch(`${cleanSabUrl}/api?mode=history&output=json&apikey=${encodeURIComponent(config.sabnzbd_key)}`)
-                            ]);
-                            if (!qRes.ok || !hRes.ok) throw new Error('SABnzbd HTTP error');
-                            const qData = await qRes.json();
-                            const hData = await hRes.json();
-                            if (qData.queue) {
-                                state.stats.speed = qData.queue.speed || state.stats.speed;
-                                const slots = (qData.queue.slots || []).map(slot => ({
-                                    id: `sab-${slot.nzo_id}`,
-                                    service: 'sabnzbd',
-                                    title: slot.filename,
-                                    progress: Number(slot.percentage) || 0,
-                                    status: slot.status || 'Downloading',
-                                    size: slot.size || '--',
-                                    eta: slot.timeleft || '--'
-                                }));
-                                state.queue = [...slots, ...state.queue.filter(x => x.service !== 'sabnzbd')];
-                            }
-                            if (hData.history && hData.history.slots) {
-                                state.sabHistory = hData.history.slots.slice(0, 25).map(slot => ({
-                                    id: `sabh-${slot.nzo_id}`,
-                                    name: slot.name,
-                                    category: slot.category || 'default',
-                                    size: slot.size || '--',
-                                    duration: slot.download_time ? `${Math.floor(slot.download_time / 60)}m ${slot.download_time % 60}s` : '--',
-                                    status: slot.status === 'Completed' ? 'Completed' : 'Failed',
-                                    importStatus: slot.status === 'Completed' ? 'Imported' : 'Failed',
-                                    date: slot.completed ? new Date(slot.completed * 1000).toLocaleString() : 'Recent'
-                                }));
-                            }
-                        } catch (err) {
-                            failed.push('SABnzbd');
-                        }
-                    }
-
-                    if (failed.length > 0) {
-                        showToast(`Could not reach ${failed.join(', ')}. Showing fallback data where unavailable.`, 'warning');
+                    if (failed.length > 0 && notify) {
+                        showToast(`Failed to reach: ${failed.join(', ')}. Check URL, API key, and CORS.`, 'warning');
                     } else if (notify) {
-                        showToast('Live API data refreshed', 'success');
+                        showToast('Live API data refreshed.', 'success');
                     }
                 }
 
-                const lastSyncedEl = document.getElementById('last-synced');
-                if (lastSyncedEl) lastSyncedEl.textContent = `Last synced: ${new Date().toLocaleTimeString()}`;
                 if (icon) icon.classList.remove('animate-spin');
+                const lastSynced = document.getElementById('last-synced');
+                if (lastSynced) lastSynced.textContent = `Last synced: ${new Date().toLocaleTimeString()}`;
                 renderAll();
+            }
+
+            // Helper: returns media services that have a non-default connection configured (excludes Prowlarr)
+            function getConfiguredImportServices() {
+                const mediaServices = [
+                    { id: 'sonarr', label: 'Sonarr' },
+                    { id: 'radarr', label: 'Radarr' },
+                    { id: 'lidarr', label: 'Lidarr' },
+                    { id: 'readarr', label: 'Readarr' }
+                ];
+                if (config.mode === 'demo') return mediaServices;
+                return mediaServices.filter(s => {
+                    const key = (config[`${s.id}_key`] || '').trim();
+                    const url = (config[`${s.id}_url`] || '').trim();
+                    const defaultUrl = defaultConfig[`${s.id}_url`];
+                    return key.length > 0 || (url.length > 0 && url !== defaultUrl);
+                });
             }
 
             async function scanFolder(target = 'both') {
@@ -722,13 +709,19 @@
                 const moviesInput = document.getElementById('scan-movies-folder-input');
                 const tvFolder = (tvInput && tvInput.value.trim()) || config.sonarr_folder || '/downloads/tv';
                 const moviesFolder = (moviesInput && moviesInput.value.trim()) || config.radarr_folder || '/downloads/movies';
+                const musicFolder = config.lidarr_folder || '/downloads/music';
+                const booksFolder = config.readarr_folder || '/downloads/books';
 
                 config.sonarr_folder = tvFolder;
                 config.radarr_folder = moviesFolder;
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch (e) {}
 
-                const scanTV = target === 'tv' || target === 'both';
-                const scanMovies = target === 'movies' || target === 'both';
+                const configuredIds = new Set(getConfiguredImportServices().map(s => s.id));
+                const t = String(target || 'all').toLowerCase();
+                const scanTV = (t === 'tv' || t === 'sonarr' || t === 'both' || t === 'all') && configuredIds.has('sonarr');
+                const scanMovies = (t === 'movies' || t === 'radarr' || t === 'both' || t === 'all') && configuredIds.has('radarr');
+                const scanMusic = (t === 'music' || t === 'lidarr' || t === 'all') && configuredIds.has('lidarr');
+                const scanBooks = (t === 'books' || t === 'readarr' || t === 'all') && configuredIds.has('readarr');
 
                 if (config.mode === 'demo') {
                     const sec = new Date().getSeconds();
@@ -763,8 +756,35 @@
                         });
                         found++;
                     }
-                    const label = target === 'tv' ? escapeHtml(tvFolder) : target === 'movies' ? escapeHtml(moviesFolder) : `${escapeHtml(tvFolder)} & ${escapeHtml(moviesFolder)}`;
-                    showToast(`Scanned <strong>${label}</strong> — found ${found} new mismatched file(s).`, 'success');
+                    if (scanMusic) {
+                        state.manualImports.unshift({
+                            id: `mi-scan-mus-${Date.now() + 2}`,
+                            service: 'lidarr',
+                            filename: `Scanned.Artist.-.Album.${2024 + (sec % 2)}.[24bit.FLAC]`,
+                            path: `${musicFolder.replace(/[\\/]+$/, '')}/Scanned.Artist.-.Album`,
+                            size: '412 MB',
+                            quality: 'FLAC',
+                            language: 'English',
+                            releaseGroup: 'SCENE',
+                            reasons: ['Album match ambiguous', 'Music folder scan mismatch']
+                        });
+                        found++;
+                    }
+                    if (scanBooks) {
+                        state.manualImports.unshift({
+                            id: `mi-scan-bk-${Date.now() + 3}`,
+                            service: 'readarr',
+                            filename: `Scanned.Author.-.Book.Title.(EPUB)`,
+                            path: `${booksFolder.replace(/[\\/]+$/, '')}/Scanned.Author.-.Book.Title.epub`,
+                            size: '14.2 MB',
+                            quality: 'EPUB',
+                            language: 'English',
+                            releaseGroup: 'EBOOK',
+                            reasons: ['Author match ambiguous', 'Books folder scan mismatch']
+                        });
+                        found++;
+                    }
+                    showToast(`Scanned configured folder(s) — found ${found} new mismatched file(s).`, 'success');
                     renderAll();
                 } else {
                     const failed = [];
@@ -801,6 +821,15 @@
                         try {
                             const base = config.radarr_url.replace(/\/$/, '');
                             const headers = { 'X-Api-Key': config.radarr_key };
+                            if (state.radarrMovies.length === 0) {
+                                const moviesRes = await fetch(`${base}/api/v3/movie`, { headers });
+                                if (moviesRes.ok) {
+                                    const mData = await moviesRes.json();
+                                    state.radarrMovies = mData
+                                        .map(m => ({ id: m.id, title: m.title, year: m.year }))
+                                        .sort((a, b) => a.title.localeCompare(b.title));
+                                }
+                            }
                             const miRes = await fetch(`${base}/api/v3/manualimport?folder=${encodeURIComponent(moviesFolder)}&filterExistingFiles=true`, { headers });
                             if (!miRes.ok) throw new Error(`HTTP ${miRes.status}`);
                             const miData = await miRes.json();
@@ -826,11 +855,69 @@
                             failed.push('Radarr Movies folder');
                         }
                     }
+                    if (scanMusic && config.lidarr_url && config.lidarr_key) {
+                        try {
+                            const base = config.lidarr_url.replace(/\/$/, '');
+                            const headers = { 'X-Api-Key': config.lidarr_key };
+                            const miRes = await fetch(`${base}/api/v1/manualimport?folder=${encodeURIComponent(musicFolder)}&filterExistingFiles=true`, { headers });
+                            if (!miRes.ok) throw new Error(`HTTP ${miRes.status}`);
+                            const miData = await miRes.json();
+                            const liveImports = miData
+                                .filter(f => f.rejections && f.rejections.length > 0)
+                                .map((f, idx) => ({
+                                    id: `live-l-${Date.now()}-${idx}`,
+                                    service: 'lidarr',
+                                    filename: f.name || f.relativePath || 'Unknown file',
+                                    path: f.path || '',
+                                    size: formatBytes(f.size || 0),
+                                    quality: f.quality?.quality?.name || 'FLAC',
+                                    language: 'English',
+                                    releaseGroup: f.releaseGroup || '',
+                                    reasons: (f.rejections || []).map(r => r.reason || 'Mismatch')
+                                }));
+                            state.manualImports = [
+                                ...state.manualImports.filter(x => x.service !== 'lidarr'),
+                                ...liveImports
+                            ];
+                        } catch (err) {
+                            failed.push('Lidarr Music folder');
+                        }
+                    }
+                    if (scanBooks && config.readarr_url && config.readarr_key) {
+                        try {
+                            const base = config.readarr_url.replace(/\/$/, '');
+                            const headers = { 'X-Api-Key': config.readarr_key };
+                            const miRes = await fetch(`${base}/api/v1/manualimport?folder=${encodeURIComponent(booksFolder)}&filterExistingFiles=true`, { headers });
+                            if (!miRes.ok) throw new Error(`HTTP ${miRes.status}`);
+                            const miData = await miRes.json();
+                            const liveImports = miData
+                                .filter(f => f.rejections && f.rejections.length > 0)
+                                .map((f, idx) => ({
+                                    id: `live-b-${Date.now()}-${idx}`,
+                                    service: 'readarr',
+                                    filename: f.name || f.relativePath || 'Unknown file',
+                                    path: f.path || '',
+                                    size: formatBytes(f.size || 0),
+                                    quality: f.quality?.quality?.name || 'EPUB',
+                                    language: 'English',
+                                    releaseGroup: f.releaseGroup || '',
+                                    reasons: (f.rejections || []).map(r => r.reason || 'Mismatch')
+                                }));
+                            state.manualImports = [
+                                ...state.manualImports.filter(x => x.service !== 'readarr'),
+                                ...liveImports
+                            ];
+                        } catch (err) {
+                            failed.push('Readarr Books folder');
+                        }
+                    }
                     renderAll();
                     if (failed.length > 0) {
                         showToast(`Scan failed for ${failed.join(', ')}. Check URL, API key, and CORS.`, 'warning');
+                    } else if (!scanTV && !scanMovies && !scanMusic && !scanBooks) {
+                        showToast('No configured services with API keys to scan. Add one in Settings.', 'warning');
                     } else {
-                        showToast(`Scanned ${target === 'both' ? 'TV & Movies folders' : target === 'tv' ? 'TV folder' : 'Movies folder'} via Live API.`, 'success');
+                        showToast('Folder scan complete via Live API.', 'success');
                     }
                 }
             }
@@ -839,8 +926,12 @@
             // 5. Render Views
             // ============================================================
             function renderOverview() {
-                const blocked = state.manualImports.slice(0, 3);
-                const recent = state.sabHistory.slice(0, 4);
+                const items = state.manualImports.filter(item => {
+                    const matchSvc = importServiceFilter === 'All' || item.service.toLowerCase() === importServiceFilter.toLowerCase();
+                    const matchText = matchesSearch(item.filename) || matchesSearch(item.path) || matchesSearch(item.reasons.join(' '));
+                    return matchSvc && matchText;
+                });
+                const allSelected = items.length > 0 && items.every(i => selectedBulkIds.has(i.id));
                 return `
                     <div class="space-y-6">
                         <!-- Summary Cards -->
@@ -917,169 +1008,11 @@
                                     <button type="button" data-action="bulk-ignore" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40 hover:bg-rose-500 hover:text-white transition-all whitespace-nowrap">
                                         Ignore (${selectedBulkIds.size})
                                     </button>
-                                ` : ''}
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
-                                <div class="flex items-center justify-between">
-                                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                                        <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400"></i>
-                                        Mismatched Imports Needing Action
-                                    </h3>
-                                    <button type="button" data-action="go-tab" data-tab="manual-import" class="text-xs font-medium text-blue-400 hover:text-blue-300">View all (${state.manualImports.length}) &rarr;</button>
-                                </div>
-                                ${blocked.length === 0 ? `
-                                    <div class="py-8 text-center text-xs text-zinc-500">All clear! No mismatched files awaiting manual import.</div>
-                                ` : `
-                                    <div class="space-y-3">
-                                        ${blocked.map(item => `
-                                            <div class="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800 flex items-center justify-between gap-3">
-                                                <div class="min-w-0 flex-1">
-                                                    <div class="flex items-center gap-2 mb-1">
-                                                        ${serviceBadge(item.service)}
-                                                        <span class="text-[11px] text-zinc-500">${escapeHtml(item.size)}</span>
-                                                    </div>
-                                                    <p class="text-xs font-mono text-zinc-200 truncate" title="${escapeHtml(item.filename)}">${escapeHtml(item.filename)}</p>
-                                                    <p class="text-[11px] text-rose-400 mt-1 truncate">${escapeHtml(item.reasons[0] || 'Mismatch')}</p>
-                                                </div>
-                                                <button type="button" data-action="open-import" data-id="${escapeHtml(item.id)}" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white border border-rose-500/30 transition-all">
-                                                    Map &amp; Import
-                                                </button>
-                                            </div>
-                                        `).join('')}
-                                    </div>
-                                `}
-                            </div>
-
-                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
-                                <div class="flex items-center justify-between">
-                                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                                        <i data-lucide="history" class="w-4 h-4 text-cyan-400"></i>
-                                        Recent SABnzbd Activity
-                                    </h3>
-                                    <button type="button" data-action="go-tab" data-tab="history" class="text-xs font-medium text-blue-400 hover:text-blue-300">Full history &rarr;</button>
-                                </div>
-                                <div class="divide-y divide-zinc-800/80">
-                                    ${recent.map(h => `
-                                        <div class="py-3 flex items-center justify-between gap-3">
-                                            <div class="min-w-0">
-                                                <p class="text-xs font-medium text-zinc-200 truncate" title="${escapeHtml(h.name)}">${escapeHtml(h.name)}</p>
-                                                <p class="text-[11px] text-zinc-500 mt-0.5">${escapeHtml(h.size)} &bull; ${escapeHtml(h.date)}</p>
-                                            </div>
-                                            ${statusBadge(h.importStatus)}
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }
-
-            function renderQueue() {
-                const items = state.queue.filter(q => matchesSearch(q.title) || matchesSearch(q.service));
-                return `
-                    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <h2 class="text-base font-bold text-white">Active Queues &amp; Imports</h2>
-                                <p class="text-xs text-zinc-400">Combined activity across Sonarr, Radarr, Lidarr, Readarr &amp; SABnzbd</p>
-                            </div>
-                            <span class="text-xs font-semibold text-zinc-400">${items.length} item(s)</span>
-                        </div>
-
-                        ${items.length === 0 ? `<div class="py-10 text-center text-xs text-zinc-500">No queue items match your search.</div>` : `
-                            <div class="space-y-3">
-                                ${items.map(q => `
-                                    <div class="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2.5">
-                                        <div class="flex flex-wrap items-center justify-between gap-2">
-                                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                                                ${serviceBadge(q.service)}
-                                                <p class="text-xs font-semibold text-zinc-100 truncate" title="${escapeHtml(q.title)}">${escapeHtml(q.title)}</p>
-                                            </div>
-                                            <div class="flex items-center gap-2 shrink-0">
-                                                ${statusBadge(q.status)}
-                                                ${q.manualImportId ? `
-                                                    <button type="button" data-action="open-import" data-id="${escapeHtml(q.manualImportId)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-500 hover:bg-blue-400 text-zinc-950 transition-colors">
-                                                        Manual Import
-                                                    </button>
-                                                ` : `
-                                                    <button type="button" data-action="remove-queue" data-id="${escapeHtml(q.id)}" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-zinc-800 hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400 transition-colors" title="Remove from queue">
-                                                        Remove
-                                                    </button>
-                                                `}
-                                            </div>
-                                        </div>
-                                        <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
-                                            <div class="h-full rounded-full transition-all duration-500 ${q.status === 'Import Blocked' ? 'bg-rose-500' : 'bg-gradient-to-r from-cyan-500 to-blue-500 progress-striped'}" style="width: ${Number(q.progress) || 0}%"></div>
-                                        </div>
-                                        <div class="flex items-center justify-between text-[11px] text-zinc-400 font-mono">
-                                            <span>${escapeHtml(q.size)} &bull; ${Number(q.progress) || 0}%</span>
-                                            <span>ETA: ${escapeHtml(q.eta)}</span>
-                                        </div>
-                                    </div>
-                                `).join('')}
-                            </div>
-                        `}
-                    </div>
-                `;
-            }
-
-            function renderManualImport() {
-                const filters = ['All', 'Sonarr', 'Radarr'];
-                const items = state.manualImports.filter(item => {
-                    const matchSvc = importServiceFilter === 'All' || item.service.toLowerCase() === importServiceFilter.toLowerCase();
-                    const matchText = matchesSearch(item.filename) || matchesSearch(item.path) || matchesSearch(item.reasons.join(' '));
-                    return matchSvc && matchText;
-                });
-
-                const allSelected = items.length > 0 && items.every(i => selectedBulkIds.has(i.id));
-
-                return `
-                    <div class="space-y-5">
-                        <!-- Folder Scanner & Filters -->
-                        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
-                            <div class="flex flex-wrap items-center justify-between gap-4">
-                                <div>
-                                    <h2 class="text-base font-bold text-white flex items-center gap-2">
-                                        <i data-lucide="folder-input" class="w-5 h-5 text-rose-400"></i>
-                                        Manual Import Queue
-                                    </h2>
-                                    <p class="text-xs text-zinc-400 mt-1">Resolve mismatched downloads by mapping them directly to a Sonarr Show/Episode or Radarr Movie.</p>
-                                </div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    ${filters.map(f => `
-                                        <button type="button" data-action="filter-import" data-filter="${f}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${importServiceFilter === f ? 'bg-white text-zinc-950' : 'bg-zinc-800 text-zinc-400 hover:text-white border border-zinc-700'}">
-                                            ${f}
-                                        </button>
-                                    `).join('')}
-                                </div>
-                            </div>
-
-                            <!-- Folder Path Scanner -->
-                            <div class="flex flex-col sm:flex-row gap-2.5 pt-3 border-t border-zinc-800">
-                                <input
-                                    id="scan-folder-input"
-                                    type="text"
-                                    value="${escapeHtml(config.import_folder)}"
-                                    placeholder="/downloads/complete"
-                                    class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
-                                >
-                                <button type="button" data-action="scan-folder" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-500 hover:bg-blue-400 text-zinc-950 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap">
-                                    <i data-lucide="folder-search" class="w-4 h-4"></i>
-                                    Scan Folder
-                                </button>
-                                ${selectedBulkIds.size > 0 ? `
-                                    <button type="button" data-action="batch-import" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-colors whitespace-nowrap">
-                                        Batch Import Selected (${selectedBulkIds.size})
+                                    <button type="button" data-action="bulk-reject" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40 hover:bg-amber-500 hover:text-zinc-950 transition-all whitespace-nowrap">
+                                        Reject &amp; Search (${selectedBulkIds.size})
                                     </button>
-                                    <button type="button" data-action="bulk-ignore" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40 hover:bg-rose-500 hover:text-white transition-all whitespace-nowrap">
-                                        Ignore (${selectedBulkIds.size})
-                                    </button>
-                                ` : ''}
-                            </div>
+                                </div>
+                            ` : ''}
                         </div>
 
                         <!-- Mismatched Files Table -->
@@ -1124,6 +1057,156 @@
                                                         <div class="inline-flex items-center gap-2">
                                                             <button type="button" data-action="open-import" data-id="${escapeHtml(item.id)}" class="px-3 py-1.5 rounded-lg text-xs font-bold ${item.service === 'sonarr' ? 'bg-blue-500 hover:bg-blue-400 text-zinc-950' : 'bg-amber-500 hover:bg-amber-400 text-zinc-950'} transition-colors">
                                                                 Map &amp; Import
+                                                            </button>
+                                                            <button type="button" data-action="reject-import" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white border border-rose-500/30 transition-colors" title="Delete from download client, blocklist, and search again">
+                                                                Reject
+                                                            </button>
+                                                            <button type="button" data-action="ignore-import" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-colors">
+                                                                Ignore
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        `}
+                    </div>
+                `;
+            }
+
+            function renderQueue() {
+                const rows = state.queue.filter(q => matchesSearch(q.title) || matchesSearch(q.service));
+                return `
+                    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                        <h2 class="text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="activity" class="w-5 h-5 text-blue-400"></i>
+                            Active Queues
+                        </h2>
+                        ${rows.length === 0 ? `
+                            <p class="text-xs text-zinc-400 py-8 text-center">No active queue items found.</p>
+                        ` : `
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="text-[11px] uppercase tracking-wider text-zinc-500 border-b border-zinc-800">
+                                            <th class="pb-3 font-medium">Service</th>
+                                            <th class="pb-3 font-medium">Title</th>
+                                            <th class="pb-3 font-medium">Progress</th>
+                                            <th class="pb-3 font-medium">Size</th>
+                                            <th class="pb-3 font-medium">ETA</th>
+                                            <th class="pb-3 font-medium">Status</th>
+                                            <th class="pb-3 font-medium text-right">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-zinc-800/70 text-xs">
+                                        ${rows.map(q => `
+                                            <tr class="hover:bg-zinc-800/30">
+                                                <td class="py-3 pr-4 whitespace-nowrap">${serviceBadge(q.service)}</td>
+                                                <td class="py-3 pr-4 font-mono text-zinc-200 max-w-sm truncate" title="${escapeHtml(q.title)}">${escapeHtml(q.title)}</td>
+                                                <td class="py-3 pr-4 w-32">
+                                                    <div class="w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
+                                                        <div class="h-full bg-cyan-500 ${q.progress < 100 ? 'progress-striped' : ''}" style="width: ${q.progress}%"></div>
+                                                    </div>
+                                                </td>
+                                                <td class="py-3 pr-4 text-zinc-300 whitespace-nowrap">${escapeHtml(q.size)}</td>
+                                                <td class="py-3 pr-4 text-zinc-400 font-mono whitespace-nowrap">${escapeHtml(q.eta)}</td>
+                                                <td class="py-3 pr-4 whitespace-nowrap">${statusBadge(q.status)}</td>
+                                                <td class="py-3 text-right whitespace-nowrap">
+                                                    ${q.manualImportId ? `
+                                                        <button type="button" data-action="open-import" data-id="${escapeHtml(q.manualImportId)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/20 text-amber-400 hover:bg-amber-500 hover:text-zinc-950 border border-amber-500/30">Map</button>
+                                                    ` : ''}
+                                                    <button type="button" data-action="remove-queue" data-id="${escapeHtml(q.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-400 hover:text-white">Remove</button>
+                                                </td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        `}
+                    </div>
+                `;
+            }
+
+            function renderManualImport() {
+                const configuredServices = getConfiguredImportServices();
+                const filters = ['All', ...configuredServices.map(s => s.label)];
+                const items = state.manualImports.filter(item => {
+                    const matchSvc = importServiceFilter === 'All' || item.service.toLowerCase() === importServiceFilter.toLowerCase();
+                    const matchText = matchesSearch(item.filename) || matchesSearch(item.path) || matchesSearch(item.reasons.join(' '));
+                    return matchSvc && matchText;
+                });
+                const allSelected = items.length > 0 && items.every(i => selectedBulkIds.has(i.id));
+
+                return `
+                    <div class="space-y-4">
+                        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${filters.map(f => `
+                                    <button type="button" data-action="filter-import" data-filter="${f}" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors ${importServiceFilter === f ? 'bg-blue-500 text-zinc-950' : 'bg-zinc-800 text-zinc-300 border border-zinc-700 hover:text-white'}">${f}</button>
+                                `).join('')}
+                            </div>
+                            ${selectedBulkIds.size > 0 ? `
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" data-action="batch-import" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-colors whitespace-nowrap">
+                                        Batch Import Selected (${selectedBulkIds.size})
+                                    </button>
+                                    <button type="button" data-action="bulk-ignore" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40 hover:bg-rose-500 hover:text-white transition-all whitespace-nowrap">
+                                        Ignore (${selectedBulkIds.size})
+                                    </button>
+                                    <button type="button" data-action="bulk-reject" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40 hover:bg-amber-500 hover:text-zinc-950 transition-all whitespace-nowrap">
+                                        Reject &amp; Search (${selectedBulkIds.size})
+                                    </button>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        ${items.length === 0 ? `
+                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-12 text-center space-y-2">
+                                <i data-lucide="check-circle-2" class="w-10 h-10 text-emerald-400 mx-auto"></i>
+                                <h3 class="text-sm font-bold text-white">Import Queue Clear</h3>
+                                <p class="text-xs text-zinc-400">No mismatched files found matching your current filters.</p>
+                            </div>
+                        ` : `
+                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr class="text-[11px] uppercase tracking-wider text-zinc-500 border-b border-zinc-800 bg-zinc-925">
+                                                <th class="p-4 w-10">
+                                                    <input type="checkbox" data-action="select-all-imports" ${allSelected ? 'checked' : ''} class="w-4 h-4 rounded bg-zinc-950 border-zinc-700 text-blue-500 cursor-pointer" title="Select all">
+                                                </th>
+                                                <th class="p-4 font-medium">File Path</th>
+                                                <th class="p-4 font-medium">Source</th>
+                                                <th class="p-4 font-medium">Mismatch Reason</th>
+                                                <th class="p-4 font-medium text-right">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-zinc-800/70 text-xs">
+                                            ${items.map(item => `
+                                                <tr class="hover:bg-zinc-800/30 transition-colors">
+                                                    <td class="p-4">
+                                                        <input type="checkbox" data-action="toggle-bulk" data-id="${escapeHtml(item.id)}" ${selectedBulkIds.has(item.id) ? 'checked' : ''} class="w-4 h-4 rounded bg-zinc-950 border-zinc-700 text-blue-500 cursor-pointer">
+                                                    </td>
+                                                    <td class="p-4 max-w-md">
+                                                        <p class="font-mono text-white font-medium break-all">${escapeHtml(item.filename)}</p>
+                                                        <p class="text-[11px] font-mono text-zinc-500 truncate mt-0.5" title="${escapeHtml(item.path)}">${escapeHtml(item.path)} &bull; ${escapeHtml(item.size)}</p>
+                                                    </td>
+                                                    <td class="p-4 whitespace-nowrap">${serviceBadge(item.service)}</td>
+                                                    <td class="p-4">
+                                                        <div class="flex flex-wrap gap-1.5">
+                                                            ${item.reasons.map(r => `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-500/10 text-rose-400 border border-rose-500/25">${escapeHtml(r)}</span>`).join('')}
+                                                        </div>
+                                                    </td>
+                                                    <td class="p-4 text-right whitespace-nowrap">
+                                                        <div class="inline-flex items-center gap-2">
+                                                            <button type="button" data-action="open-import" data-id="${escapeHtml(item.id)}" class="px-3 py-1.5 rounded-lg text-xs font-bold ${item.service === 'sonarr' ? 'bg-blue-500 hover:bg-blue-400 text-zinc-950' : 'bg-amber-500 hover:bg-amber-400 text-zinc-950'} transition-colors">
+                                                                Map &amp; Import
+                                                            </button>
+                                                            <button type="button" data-action="reject-import" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white border border-rose-500/30 transition-colors" title="Reject release">
+                                                                Reject
                                                             </button>
                                                             <button type="button" data-action="ignore-import" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-colors">
                                                                 Ignore
@@ -1267,6 +1350,34 @@
             // ============================================================
             // 6. Manual Import Modal Logic
             // ============================================================
+            async function loadSonarrEpisodes(seriesId) {
+                if (!seriesId || config.mode !== 'live' || !config.sonarr_url || !config.sonarr_key) return;
+                const ser = state.sonarrSeries.find(s => String(s.id) === String(seriesId));
+                if (!ser || (ser.episodes && ser.episodes.length > 0)) return;
+                try {
+                    const base = config.sonarr_url.replace(/\/$/, '');
+                    const res = await fetch(`${base}/api/v3/episode?seriesId=${encodeURIComponent(seriesId)}`, {
+                        headers: { 'X-Api-Key': config.sonarr_key }
+                    });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    ser.episodes = data.map(ep => ({
+                        id: ep.id,
+                        season: ep.seasonNumber,
+                        number: ep.episodeNumber,
+                        title: ep.title || `Episode ${ep.episodeNumber}`,
+                        airDate: ep.airDate || ''
+                    }));
+                    const seasons = [...new Set(ser.episodes.map(e => e.season))].sort((a, b) => a - b);
+                    if (!modalForm.seasonNumber && seasons.length > 0) {
+                        modalForm.seasonNumber = seasons[0];
+                    }
+                    renderManualImportModalBody();
+                } catch (err) {
+                    // Fail silently if episodes cannot be fetched
+                }
+            }
+
             function openManualImportModal(itemIds) {
                 const ids = Array.isArray(itemIds) ? itemIds : [itemIds];
                 activeImportItems = state.manualImports.filter(x => ids.includes(x.id));
@@ -1291,7 +1402,11 @@
 
                 if (isSonarr && modalForm.seriesId) {
                     const ser = state.sonarrSeries.find(s => String(s.id) === String(modalForm.seriesId));
-                    if (ser && ser.episodes.length > 0) modalForm.seasonNumber = ser.episodes[0].season;
+                    if (ser && ser.episodes.length > 0) {
+                        modalForm.seasonNumber = ser.episodes[0].season;
+                    } else if (config.mode === 'live') {
+                        loadSonarrEpisodes(modalForm.seriesId);
+                    }
                 }
 
                 const iconEl = document.getElementById('mi-modal-icon');
@@ -1494,6 +1609,7 @@
                         modalForm.seasonNumber = ser && ser.episodes.length ? ser.episodes[0].season : '';
                         modalForm.episodeIds = [];
                         renderManualImportModalBody();
+                        if (config.mode === 'live') loadSonarrEpisodes(modalForm.seriesId);
                     });
                 }
 
@@ -1575,31 +1691,139 @@
                         showToast(`Force import failed (${escapeHtml(err.message)}). Check CORS headers & API key.`, 'error');
                         return;
                     }
-                } else {
-                    await new Promise(r => setTimeout(r, 350));
                 }
 
+                // Remove imported items from manual imports & queue, add to history
                 const importedIds = new Set(activeImportItems.map(i => i.id));
                 activeImportItems.forEach(item => {
                     state.sabHistory.unshift({
                         id: `imp-${Date.now()}-${Math.random()}`,
                         name: item.filename,
-                        category: item.service === 'sonarr' ? 'tv' : 'movies',
+                        category: isSonarr ? 'tv' : 'movies',
                         size: item.size,
                         duration: '00:02',
                         status: 'Completed',
                         importStatus: 'Imported',
                         date: 'Just now'
                     });
-                    selectedBulkIds.delete(item.id);
                 });
-
                 state.manualImports = state.manualImports.filter(x => !importedIds.has(x.id));
-                state.queue = state.queue.filter(q => !q.manualImportId || !importedIds.has(q.manualImportId));
+                state.queue = state.queue.filter(q => !importedIds.has(q.manualImportId));
+                importedIds.forEach(id => selectedBulkIds.delete(id));
 
                 btn.disabled = false;
+                btnText.textContent = isSonarr ? 'Force Import to Sonarr' : 'Force Import to Radarr';
                 closeManualImportModal();
-                showToast(`Force imported ${importedIds.size} file(s) to ${isSonarr ? 'Sonarr' : 'Radarr'}.`, 'success');
+                showToast(`Manually imported ${importedIds.size} file(s) to ${isSonarr ? 'Sonarr' : 'Radarr'}.`, 'success');
+                renderAll();
+            }
+
+            function openRejectModal(itemIds) {
+                pendingRejectIds = Array.isArray(itemIds) ? itemIds : [itemIds];
+                if (pendingRejectIds.length === 0) return;
+                document.getElementById('reject-modal-title').textContent = pendingRejectIds.length > 1
+                    ? `Reject ${pendingRejectIds.length} Releases`
+                    : 'Reject Release';
+                document.getElementById('reject-remove-client').checked = true;
+                document.getElementById('reject-blocklist').checked = false;
+                document.getElementById('reject-search-again').checked = true;
+                const modal = document.getElementById('reject-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                refreshIcons();
+            }
+
+            function closeRejectModal() {
+                const modal = document.getElementById('reject-modal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                pendingRejectIds = [];
+            }
+
+            async function rejectManualImport(itemIds, options = {}) {
+                const removeFromClient = options.removeFromClient !== false;
+                const blocklist = Boolean(options.blocklist);
+                const skipRedownload = options.searchAgain === false;
+                const ids = Array.isArray(itemIds) ? itemIds : [itemIds];
+                const targets = state.manualImports.filter(x => ids.includes(x.id));
+                if (targets.length === 0) return;
+
+                let removedCount = 0;
+                const failed = [];
+
+                for (const item of targets) {
+                    const svc = (item.service || '').toLowerCase();
+                    if (config.mode === 'live') {
+                        const url = config[`${svc}_url`];
+                        const key = config[`${svc}_key`];
+                        const apiVer = (svc === 'lidarr' || svc === 'readarr') ? 'v1' : 'v3';
+
+                        if (!url || !key) {
+                            failed.push(`${svc.toUpperCase()} (missing URL/API key)`);
+                            continue;
+                        }
+
+                        try {
+                            const base = url.replace(/\/$/, '');
+                            const headers = { 'X-Api-Key': key };
+
+                            // Look up the queue entry so we can delete with the selected options
+                            const qRes = await fetch(`${base}/api/${apiVer}/queue?pageSize=200`, { headers });
+                            if (!qRes.ok) throw new Error(`Queue HTTP ${qRes.status}`);
+                            const qData = await qRes.json();
+                            const records = qData.records || qData || [];
+
+                            const lowerName = (item.filename || '').toLowerCase();
+                            const lowerPath = (item.path || '').toLowerCase();
+                            const match = records.find(r => {
+                                const rTitle = (r.title || '').toLowerCase();
+                                const rPath = (r.outputPath || '').toLowerCase();
+                                return (rPath && lowerPath && (lowerPath.includes(rPath) || rPath.includes(lowerPath))) ||
+                                       (rTitle && lowerName && (lowerName.includes(rTitle) || rTitle.includes(lowerName)));
+                            });
+
+                            if (match && match.id != null) {
+                                const delRes = await fetch(
+                                    `${base}/api/${apiVer}/queue/${match.id}?removeFromClient=${removeFromClient}&blocklist=${blocklist}&skipRedownload=${skipRedownload}`,
+                                    { method: 'DELETE', headers }
+                                );
+                                if (!delRes.ok) throw new Error(`Delete HTTP ${delRes.status}`);
+                            } else {
+                                showToast(`No active queue item found in ${svc.toUpperCase()} for "${escapeHtml(item.filename)}". Removed from dashboard list.`, 'warning');
+                            }
+                        } catch (err) {
+                            failed.push(`${svc.toUpperCase()} (${err.message})`);
+                            continue;
+                        }
+                    }
+
+                    state.manualImports = state.manualImports.filter(x => x.id !== item.id);
+                    state.queue = state.queue.filter(q => q.manualImportId !== item.id);
+                    selectedBulkIds.delete(item.id);
+                    state.sabHistory.unshift({
+                        id: `rej-${Date.now()}-${Math.random()}`,
+                        name: item.filename,
+                        category: svc === 'sonarr' ? 'tv' : (svc === 'radarr' ? 'movies' : svc),
+                        size: item.size,
+                        duration: '00:01',
+                        status: 'Failed',
+                        importStatus: skipRedownload ? 'Rejected' : 'Rejected & Searching',
+                        date: 'Just now'
+                    });
+                    removedCount++;
+                }
+
+                if (removedCount > 0) {
+                    const details = [
+                        removeFromClient ? 'deleted from client' : 'kept in client',
+                        blocklist ? 'blocklisted' : 'not blocklisted',
+                        skipRedownload ? 'no re-search' : 'searching again'
+                    ].join(', ');
+                    showToast(`Rejected ${removedCount} item(s): ${details}.`, 'success');
+                }
+                if (failed.length > 0) {
+                    showToast(`Reject failed for: ${failed.join(', ')}.`, 'error');
+                }
                 renderAll();
             }
 
@@ -1637,6 +1861,18 @@
                             <div class="pt-1">
                                 <label class="block text-[11px] font-medium text-zinc-400 mb-1">Default Download Folder (Movies)</label>
                                 <input type="text" name="radarr_folder" value="${escapeHtml(config.radarr_folder || '/downloads/movies')}" placeholder="/downloads/movies" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-amber-500">
+                            </div>
+                        ` : ''}
+                        ${s.id === 'lidarr' ? `
+                            <div class="pt-1">
+                                <label class="block text-[11px] font-medium text-zinc-400 mb-1">Default Download Folder (Music)</label>
+                                <input type="text" name="lidarr_folder" value="${escapeHtml(config.lidarr_folder || '/downloads/music')}" placeholder="/downloads/music" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-emerald-500">
+                            </div>
+                        ` : ''}
+                        ${s.id === 'readarr' ? `
+                            <div class="pt-1">
+                                <label class="block text-[11px] font-medium text-zinc-400 mb-1">Default Download Folder (Books)</label>
+                                <input type="text" name="readarr_folder" value="${escapeHtml(config.readarr_folder || '/downloads/books')}" placeholder="/downloads/books" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-red-500">
                             </div>
                         ` : ''}
                     </div>
@@ -1746,15 +1982,18 @@
                     renderAll();
                 });
 
-                // Manual Import Modal buttons
-                document.getElementById('mi-close-btn').addEventListener('click', closeManualImportModal);
-                document.getElementById('mi-cancel-btn').addEventListener('click', closeManualImportModal);
-                document.getElementById('mi-force-btn').addEventListener('click', executeForceImport);
-                document.getElementById('mi-payload-toggle').addEventListener('click', () => {
-                    showPayloadPreview = !showPayloadPreview;
-                    const el = document.getElementById('mi-payload-preview');
-                    if (el) el.classList.toggle('hidden', !showPayloadPreview);
-                    renderPayloadIfOpen();
+                // Reject Modal buttons
+                document.getElementById('reject-close-btn').addEventListener('click', closeRejectModal);
+                document.getElementById('reject-cancel-btn').addEventListener('click', closeRejectModal);
+                document.getElementById('reject-confirm-btn').addEventListener('click', () => {
+                    const options = {
+                        removeFromClient: document.getElementById('reject-remove-client').checked,
+                        blocklist: document.getElementById('reject-blocklist').checked,
+                        searchAgain: document.getElementById('reject-search-again').checked
+                    };
+                    const ids = [...pendingRejectIds];
+                    closeRejectModal();
+                    rejectManualImport(ids, options);
                 });
 
                 // Settings Modal buttons
@@ -1774,6 +2013,10 @@
                         switchTab(target.dataset.tab);
                     } else if (action === 'open-import') {
                         openManualImportModal(target.dataset.id);
+                    } else if (action === 'reject-import') {
+                        openRejectModal(target.dataset.id);
+                    } else if (action === 'bulk-reject') {
+                        if (selectedBulkIds.size > 0) openRejectModal(Array.from(selectedBulkIds));
                     } else if (action === 'ignore-import') {
                         const id = target.dataset.id;
                         state.manualImports = state.manualImports.filter(x => x.id !== id);
@@ -1782,7 +2025,7 @@
                         renderAll();
                     } else if (action === 'filter-import') {
                         importServiceFilter = target.dataset.filter;
-                        renderAll();
+                        scanFolder(importServiceFilter.toLowerCase());
                     } else if (action === 'filter-history') {
                         historyStatusFilter = target.dataset.filter;
                         renderAll();
