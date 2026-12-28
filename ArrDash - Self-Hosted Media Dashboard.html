@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ArrDash — Self-Hosted Media Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        zinc: {
+                            925: '#111114',
+                            950: '#09090b',
+                        },
+                        sonarr: '#3b82f6',
+                        radarr: '#f59e0b',
+                        lidarr: '#10b981',
+                        readarr: '#ef4444',
+                        prowlarr: '#f97316',
+                        sabnzbd: '#06b6d4',
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #09090b; }
+        ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+
+        .progress-striped {
+            background-image: linear-gradient(
+                45deg,
+                rgba(255, 255, 255, 0.14) 25%,
+                transparent 25%,
+                transparent 50%,
+                rgba(255, 255, 255, 0.14) 50%,
+                rgba(255, 255, 255, 0.14) 75%,
+                transparent 75%,
+                transparent
+            );
+            background-size: 1rem 1rem;
+            animation: stripes 1s linear infinite;
+        }
+        @keyframes stripes {
+            0% { background-position: 1rem 0; }
+            100% { background-position: 0 0; }
+        }
+
+        @keyframes toastIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .toast-in { animation: toastIn 0.22s ease-out forwards; }
+
+        @keyframes livePulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        .live-pulse { animation: livePulse 2s ease-in-out infinite; }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen flex flex-col selection:bg-blue-500/30 selection:text-blue-200">
+
+    <!-- App Shell -->
+    <div class="flex flex-1 min-h-screen">
+
+        <!-- Desktop Sidebar -->
+        <aside class="hidden lg:flex lg:flex-col lg:w-64 bg-zinc-925 border-r border-zinc-800/80 shrink-0 sticky top-0 h-screen">
+            <div class="px-5 py-5 border-b border-zinc-800/80 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 via-cyan-500 to-amber-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i data-lucide="layers" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-white leading-none">ArrDash</h1>
+                    <p class="text-[11px] text-zinc-400 mt-1">*Arr &amp; SABnzbd Control</p>
+                </div>
+            </div>
+
+            <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+                <button type="button" data-tab="overview" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+                    <span class="flex items-center gap-3"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Overview</span>
+                </button>
+                <button type="button" data-tab="queue" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+                    <span class="flex items-center gap-3"><i data-lucide="activity" class="w-4 h-4"></i> Active Queues</span>
+                    <span id="side-badge-queue" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300">0</span>
+                </button>
+                <button type="button" data-tab="manual-import" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+                    <span class="flex items-center gap-3"><i data-lucide="folder-input" class="w-4 h-4"></i> Manual Import</span>
+                    <span id="side-badge-import" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-400 border border-rose-500/30">0</span>
+                </button>
+                <button type="button" data-tab="history" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+                    <span class="flex items-center gap-3"><i data-lucide="history" class="w-4 h-4"></i> History</span>
+                    <span id="side-badge-history" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300">0</span>
+                </button>
+                <button type="button" data-tab="services" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+                    <span class="flex items-center gap-3"><i data-lucide="server" class="w-4 h-4"></i> Services</span>
+                </button>
+            </nav>
+
+            <div class="p-4 border-t border-zinc-800/80 space-y-3">
+                <div class="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-zinc-400">SABnzbd Speed</span>
+                        <span id="sidebar-speed" class="font-mono font-semibold text-cyan-400">0 MB/s</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-zinc-400">Disk Free</span>
+                        <span id="sidebar-disk" class="font-mono text-zinc-200">-- TB</span>
+                    </div>
+                </div>
+                <button type="button" id="sidebar-settings-btn" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition-colors">
+                    <i data-lucide="settings" class="w-3.5 h-3.5"></i> API Settings
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Column -->
+        <div class="flex-1 flex flex-col min-w-0">
+
+            <!-- Sticky Topbar -->
+            <header class="sticky top-0 z-30 bg-zinc-950/85 backdrop-blur-md border-b border-zinc-800/80">
+                <div class="px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="lg:hidden w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center">
+                            <i data-lucide="layers" class="w-4 h-4 text-white"></i>
+                        </div>
+                        <span class="lg:hidden font-bold text-white">ArrDash</span>
+                        <span id="status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border">
+                            <span id="status-dot" class="w-1.5 h-1.5 rounded-full live-pulse"></span>
+                            <span id="status-text">DEMO MODE</span>
+                        </span>
+                    </div>
+
+                    <!-- Global Search -->
+                    <div class="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:max-w-md">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <input
+                                id="global-search"
+                                type="text"
+                                placeholder="Search queues, filenames, history..."
+                                class="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-8 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all"
+                            >
+                            <button type="button" id="clear-search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300" title="Clear search">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right Actions -->
+                    <div class="order-2 sm:order-3 flex items-center gap-2">
+                        <button type="button" id="mode-toggle" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 transition-all" title="Switch Demo / Live API Mode">
+                            <i data-lucide="flask-conical" class="w-3.5 h-3.5 text-amber-400"></i>
+                            <span class="hidden sm:inline" id="mode-label">Demo Mode</span>
+                        </button>
+                        <button type="button" id="refresh-btn" class="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 transition-all" title="Refresh all services">
+                            <i id="refresh-icon" data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        </button>
+                        <button type="button" id="topbar-settings-btn" class="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 transition-all" title="Settings">
+                            <i data-lucide="settings" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Mobile Nav Bar -->
+                <div class="lg:hidden flex items-center gap-1.5 overflow-x-auto px-4 pb-2.5 border-t border-zinc-800/50 pt-2">
+                    <button type="button" data-tab="overview" class="mob-nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium">Overview</button>
+                    <button type="button" data-tab="queue" class="mob-nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium">Queues</button>
+                    <button type="button" data-tab="manual-import" class="mob-nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5">
+                        Manual Import
+                        <span id="mob-badge-import" class="px-1.5 rounded bg-rose-500/20 text-rose-400 text-[10px] font-bold">0</span>
+                    </button>
+                    <button type="button" data-tab="history" class="mob-nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium">History</button>
+                    <button type="button" data-tab="services" class="mob-nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium">Services</button>
+                </div>
+            </header>
+
+            <!-- Main View Container -->
+            <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6" id="view-container"></main>
+
+            <!-- Footer -->
+            <footer class="border-t border-zinc-800/80 px-6 py-4 text-xs text-zinc-500 flex flex-wrap items-center justify-between gap-2">
+                <span>ArrDash &bull; Unified *Arr &amp; SABnzbd Media Monitor with Manual Import</span>
+                <span id="last-synced">Last synced: Just now</span>
+            </footer>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MANUAL IMPORT MODAL (Sonarr & Radarr)                                 -->
+    <!-- ===================================================================== -->
+    <div id="manual-import-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-700/80 rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-zinc-800 bg-zinc-925">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="mi-modal-icon" class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"></div>
+                    <div class="min-w-0">
+                        <h2 id="mi-modal-title" class="text-base font-bold text-white truncate">Manual Import Mapping</h2>
+                        <p id="mi-modal-subtitle" class="text-xs text-zinc-400">Select the correct match to force import</p>
+                    </div>
+                </div>
+                <button type="button" id="mi-close-btn" class="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="mi-modal-body" class="p-6 overflow-y-auto space-y-5 flex-1"></div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-zinc-800 bg-zinc-925">
+                <button type="button" id="mi-payload-toggle" class="flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-200 transition-colors">
+                    <i data-lucide="code-2" class="w-4 h-4"></i>
+                    <span>Toggle API Payload</span>
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="mi-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors">
+                        Cancel
+                    </button>
+                    <button type="button" id="mi-force-btn" class="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold shadow-lg transition-all">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <span id="mi-force-btn-text">Force Import</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SETTINGS MODAL                                                        -->
+    <!-- ===================================================================== -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-700/80 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-zinc-800 bg-zinc-925">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
+                        <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-bold text-white">Service Connections &amp; API Keys</h2>
+                        <p class="text-xs text-zinc-400">Stored locally in your browser's localStorage</p>
+                    </div>
+                </div>
+                <button type="button" id="settings-close-btn" class="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-4">
+                <div class="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/25 text-xs text-blue-200/90 leading-relaxed flex gap-3">
+                    <i data-lucide="info" class="w-4 h-4 text-blue-400 shrink-0 mt-0.5"></i>
+                    <p><strong>Live API Mode Note:</strong> Your browser requires CORS headers (<code class="bg-zinc-950 px-1 py-0.5 rounded text-blue-300">Access-Control-Allow-Origin: *</code>) on your *Arr / SABnzbd reverse proxy to communicate directly.</p>
+                </div>
+
+                <form id="settings-form" class="space-y-3" onsubmit="return false;">
+                    <div id="settings-service-fields" class="space-y-3"></div>
+                </form>
+            </div>
+
+            <div class="flex items-center justify-between px-6 py-4 border-t border-zinc-800 bg-zinc-925">
+                <button type="button" id="settings-reset-btn" class="text-xs font-medium text-rose-400 hover:text-rose-300">Clear Saved Keys</button>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="settings-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300">Cancel</button>
+                    <button type="button" id="settings-save-btn" class="px-5 py-2 rounded-xl text-xs font-bold bg-blue-500 hover:bg-blue-400 text-zinc-950 transition-colors">Save &amp; Apply</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Application Script -->
+    <script>
+        (function () {
+            'use strict';
+
+            // Safe Lucide icon refresh helper
+            function refreshIcons() {
+                try {
+                    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                        window.lucide.createIcons();
+                    }
+                } catch (e) {
+                    // Fail silently if CDN icons are unavailable
+                }
+            }
+
+            // HTML escape helper to prevent XSS & broken attributes
+            function escapeHtml(str) {
+                return String(str == null ? '' : str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+
+            // ============================================================
+            // 1. Config & State
+            // ============================================================
+            const STORAGE_KEY = 'arrdash_v3_config';
+
+            const defaultConfig = {
+                mode: 'demo',
+                sonarr_url: 'http://localhost:8989', sonarr_key: '', sonarr_folder: '/downloads/tv',
+                radarr_url: 'http://localhost:7878', radarr_key: '', radarr_folder: '/downloads/movies',
+                lidarr_url: 'http://localhost:8686', lidarr_key: '',
+                readarr_url: 'http://localhost:8787', readarr_key: '',
+                prowlarr_url: 'http://localhost:9696', prowlarr_key: '',
+                sabnzbd_url: 'http://localhost:8080', sabnzbd_key: '',
+            };
+
+            function loadConfig() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    return raw ? { ...defaultConfig, ...JSON.parse(raw) } : { ...defaultConfig };
+                } catch (e) {
+                    return { ...defaultConfig };
+                }
+            }
+
+            let config = loadConfig();
+            let activeTab = 'overview';
+            let searchQuery = '';
+            let importServiceFilter = 'All';
+            let historyStatusFilter = 'All';
+            let selectedBulkIds = new Set();
+
+            // Active Manual Import Modal state
+            let activeImportItems = []; // array of manualImport items (1 for single, >1 for batch)
+            let showPayloadPreview = false;
+            let modalForm = {
+                seriesId: '',
+                seriesSearch: '',
+                seasonNumber: '',
+                episodeIds: [],
+                movieId: '',
+                movieSearch: '',
+                quality: 'WEB-DL-1080p',
+                language: 'English',
+                releaseGroup: '',
+                importMode: 'move'
+            };
+
+            const state = {
+                queue: [],
+                manualImports: [],
+                sabHistory: [],
+                services: [],
+                sonarrSeries: [],
+                radarrMovies: [],
+                stats: { speed: '0 MB/s', diskFreeGB: 2840, sonarrEpisodes: 4820, radarrMovies: 1142 }
+            };
+
+            // ============================================================
+            // 2. Demo Data
+            // ============================================================
+            function loadDemoData() {
+                state.stats = {
+                    speed: '68.4 MB/s',
+                    diskFreeGB: 2840,
+                    sonarrEpisodes: 4826,
+                    radarrMovies: 1148
+                };
+
+                state.sonarrSeries = [
+                    {
+                        id: 101, title: 'Severance', year: 2022,
+                        episodes: [
+                            { id: 1011, season: 2, number: 7, title: 'Chikhai Bardo', airDate: '2025-02-28' },
+                            { id: 1012, season: 2, number: 8, title: 'Sweet Vitriol', airDate: '2025-03-07' },
+                            { id: 1013, season: 2, number: 9, title: 'The After Hours', airDate: '2025-03-14' },
+                            { id: 1014, season: 2, number: 10, title: 'Cold Harbor', airDate: '2025-03-21' }
+                        ]
+                    },
+                    {
+                        id: 102, title: 'The Office (US)', year: 2005,
+                        episodes: [
+                            { id: 1021, season: 3, number: 10, title: 'A Benihana Christmas (Part 1)', airDate: '2006-12-14' },
+                            { id: 1022, season: 3, number: 11, title: 'A Benihana Christmas (Part 2)', airDate: '2006-12-14' },
+                            { id: 1023, season: 3, number: 12, title: 'Back from Vacation', airDate: '2007-01-04' }
+                        ]
+                    },
+                    {
+                        id: 103, title: 'Andor', year: 2022,
+                        episodes: [
+                            { id: 1031, season: 2, number: 1, title: 'One Year Later', airDate: '2025-04-22' },
+                            { id: 1032, season: 2, number: 2, title: 'Sagrona Teema', airDate: '2025-04-22' },
+                            { id: 1033, season: 2, number: 3, title: 'Harvest', airDate: '2025-04-22' }
+                        ]
+                    },
+                    {
+                        id: 104, title: 'Shōgun', year: 2024,
+                        episodes: [
+                            { id: 1041, season: 1, number: 9, title: 'Crimson Sky', airDate: '2024-04-16' },
+                            { id: 1042, season: 1, number: 10, title: 'A Dream of a Dream', airDate: '2024-04-23' }
+                        ]
+                    }
+                ];
+
+                state.radarrMovies = [
+                    { id: 201, title: 'Dune: Part Two', year: 2024 },
+                    { id: 202, title: 'Oppenheimer', year: 2023 },
+                    { id: 203, title: 'Blade Runner 2049', year: 2017 },
+                    { id: 204, title: 'The Brutalist', year: 2024 },
+                    { id: 205, title: 'Mickey 17', year: 2025 },
+                    { id: 206, title: 'Sinners', year: 2025 }
+                ];
+
+                state.manualImports = [
+                    {
+                        id: 'mi-1',
+                        service: 'sonarr',
+                        filename: 'The.Office.S03E10-E11.Christmas.Special.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv',
+                        path: '/downloads/complete/tv/The.Office.S03E10-E11.Christmas.Special.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv',
+                        size: '4.12 GB',
+                        quality: 'WEB-DL-1080p',
+                        language: 'English',
+                        releaseGroup: 'NTb',
+                        reasons: ['Series mismatch (UK vs US)', 'Multi-episode numbering conflict'],
+                        suggestedSeriesId: 102
+                    },
+                    {
+                        id: 'mi-2',
+                        service: 'radarr',
+                        filename: 'Dune.2.2024.REPACK.2160p.UHD.BluRay.REMUX.DV.HDR.TrueHD.7.1.Atmos.mkv',
+                        path: '/downloads/complete/movies/Dune.2.2024.REPACK.2160p.UHD.BluRay.REMUX.DV.HDR.TrueHD.7.1.Atmos.mkv',
+                        size: '54.8 GB',
+                        quality: 'Bluray-2160p',
+                        language: 'English',
+                        releaseGroup: 'FraMeSToR',
+                        reasons: ['Movie match ambiguous ("Dune 2" vs "Dune: Part Two")'],
+                        suggestedMovieId: 201
+                    },
+                    {
+                        id: 'mi-3',
+                        service: 'sonarr',
+                        filename: 'Severance.02x08.2160p.ATVP.WEB-DL.DV.HDR.H265-FLUX.mkv',
+                        path: '/downloads/complete/tv/Severance.02x08.2160p.ATVP.WEB-DL.DV.HDR.H265-FLUX.mkv',
+                        size: '7.84 GB',
+                        quality: 'WEB-DL-2160p',
+                        language: 'English',
+                        releaseGroup: 'FLUX',
+                        reasons: ['Unable to parse episode (02x08)'],
+                        suggestedSeriesId: 101
+                    },
+                    {
+                        id: 'mi-4',
+                        service: 'radarr',
+                        filename: 'The.Brutalist.2025.1080p.AMZN.WEB-DL.DDP5.1.H.264-Kitsune.mkv',
+                        path: '/downloads/complete/movies/The.Brutalist.2025.1080p.AMZN.WEB-DL.DDP5.1.H.264-Kitsune.mkv',
+                        size: '9.41 GB',
+                        quality: 'WEB-DL-1080p',
+                        language: 'English',
+                        releaseGroup: 'Kitsune',
+                        reasons: ['Year mismatch (File: 2025, Radarr: 2024)'],
+                        suggestedMovieId: 204
+                    },
+                    {
+                        id: 'mi-5',
+                        service: 'sonarr',
+                        filename: 'Shogun.2024.Episode.10.FINALE.MULTi.1080p.WEB.H264.mkv',
+                        path: '/downloads/complete/tv/Shogun.2024.Episode.10.FINALE.MULTi.1080p.WEB.H264.mkv',
+                        size: '3.95 GB',
+                        quality: 'WEB-DL-1080p',
+                        language: 'Multi',
+                        releaseGroup: 'UNKNOWN',
+                        reasons: ['Series mismatch', 'Language conflict (MULTi vs English)'],
+                        suggestedSeriesId: 104
+                    }
+                ];
+
+                state.queue = [
+                    { id: 'q1', service: 'sabnzbd', title: 'Andor.S02E01.2160p.DSNP.WEB-DL.DDP5.1.Atmos.DV.H.265-NTb', progress: 74, status: 'Downloading', size: '6.2 GB', eta: '00:48' },
+                    { id: 'q2', service: 'radarr', title: 'Sinners.2025.2160p.UHD.BluRay.REMUX.TrueHD.7.1', progress: 38, status: 'Downloading', size: '48.1 GB', eta: '08:12' },
+                    { id: 'q3', service: 'sonarr', title: 'The.Office.S03E10-E11.Christmas.Special.1080p.WEB-DL', progress: 100, status: 'Import Blocked', size: '4.12 GB', eta: 'Manual Action', manualImportId: 'mi-1' },
+                    { id: 'q4', service: 'radarr', title: 'Dune.2.2024.REPACK.2160p.UHD.BluRay.REMUX', progress: 100, status: 'Import Blocked', size: '54.8 GB', eta: 'Manual Action', manualImportId: 'mi-2' },
+                    { id: 'q5', service: 'lidarr', title: 'Radiohead - In Rainbows (2007) [24bit FLAC]', progress: 91, status: 'Downloading', size: '412 MB', eta: '00:05' },
+                    { id: 'q6', service: 'readarr', title: 'Brandon Sanderson - Wind and Truth (EPUB)', progress: 100, status: 'Importing', size: '18.4 MB', eta: 'Processing' }
+                ];
+
+                state.sabHistory = [
+                    { id: 'h1', name: 'Silo.S02E10.2160p.ATVP.WEB-DL.DDP5.1.Atmos.DV.H.265-NTb', category: 'tv', size: '6.42 GB', duration: '01:54', status: 'Completed', importStatus: 'Imported', date: 'Today, 19:15' },
+                    { id: 'h2', name: 'Oppenheimer.2023.2160p.UHD.BluRay.REMUX.TrueHD.7.1', category: 'movies', size: '68.1 GB', duration: '18:10', status: 'Completed', importStatus: 'Imported', date: 'Today, 18:40' },
+                    { id: 'h3', name: 'The.Office.S03E10-E11.Christmas.Special.1080p.WEB-DL', category: 'tv', size: '4.12 GB', duration: '01:02', status: 'Completed', importStatus: 'Pending Manual', date: 'Today, 17:55' },
+                    { id: 'h4', name: 'Dune.2.2024.REPACK.2160p.UHD.BluRay.REMUX', category: 'movies', size: '54.8 GB', duration: '13:45', status: 'Completed', importStatus: 'Pending Manual', date: 'Today, 17:12' },
+                    { id: 'h5', name: 'The.Bear.S03E04.1080p.HULU.WEB-DL.DDP5.1.H.264-FLUX', category: 'tv', size: '2.85 GB', duration: '00:48', status: 'Failed', importStatus: 'Failed', date: 'Yesterday, 23:14' },
+                    { id: 'h6', name: 'Mickey.17.2025.1080p.BluRay.x264-SPARKS', category: 'movies', size: '11.3 GB', duration: '03:22', status: 'Completed', importStatus: 'Imported', date: 'Yesterday, 21:05' }
+                ];
+
+                state.services = [
+                    { id: 'sonarr', name: 'Sonarr', version: 'v4.0.12', queue: 2, health: 'Warning', detail: '3 files awaiting manual import', color: 'text-sonarr', border: 'border-blue-500/30', bg: 'bg-blue-500/10' },
+                    { id: 'radarr', name: 'Radarr', version: 'v5.18.4', queue: 2, health: 'Warning', detail: '2 files awaiting manual import', color: 'text-radarr', border: 'border-amber-500/30', bg: 'bg-amber-500/10' },
+                    { id: 'lidarr', name: 'Lidarr', version: 'v2.9.6', queue: 1, health: 'Healthy', detail: '1,248 albums monitored', color: 'text-lidarr', border: 'border-emerald-500/30', bg: 'bg-emerald-500/10' },
+                    { id: 'readarr', name: 'Readarr', version: 'v0.4.10', queue: 1, health: 'Healthy', detail: '614 books monitored', color: 'text-readarr', border: 'border-red-500/30', bg: 'bg-red-500/10' },
+                    { id: 'prowlarr', name: 'Prowlarr', version: 'v1.30.2', queue: 0, health: 'Healthy', detail: '7/7 indexers online & synced', color: 'text-prowlarr', border: 'border-orange-500/30', bg: 'bg-orange-500/10' },
+                    { id: 'sabnzbd', name: 'SABnzbd', version: 'v4.4.1', queue: 1, health: 'Healthy', detail: 'Downloading at 68.4 MB/s', color: 'text-sabnzbd', border: 'border-cyan-500/30', bg: 'bg-cyan-500/10' }
+                ];
+            }
+
+            // ============================================================
+            // 3. Helpers & Toasts
+            // ============================================================
+            function formatBytes(bytes) {
+                if (!bytes) return '0 B';
+                const k = 1024, sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
+            }
+
+            function serviceBadge(svc) {
+                const s = (svc || '').toLowerCase();
+                const map = {
+                    sonarr: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+                    radarr: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+                    lidarr: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+                    readarr: 'bg-red-500/15 text-red-400 border-red-500/30',
+                    prowlarr: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+                    sabnzbd: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
+                };
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${map[s] || 'bg-zinc-800 text-zinc-300 border-zinc-700'}">${escapeHtml(svc)}</span>`;
+            }
+
+            function statusBadge(status) {
+                const s = (status || '').toLowerCase();
+                if (['completed', 'imported', 'healthy'].includes(s)) return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">${escapeHtml(status)}</span>`;
+                if (['import blocked', 'failed', 'pending manual'].includes(s)) return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">${escapeHtml(status)}</span>`;
+                if (['warning', 'importing'].includes(s)) return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">${escapeHtml(status)}</span>`;
+                return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">${escapeHtml(status)}</span>`;
+            }
+
+            function matchesSearch(str) {
+                if (!searchQuery) return true;
+                return String(str || '').toLowerCase().includes(searchQuery.toLowerCase());
+            }
+
+            function showToast(msg, type = 'info') {
+                const container = document.getElementById('toast-container');
+                if (!container) return;
+                const styles = {
+                    success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+                    error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+                    warning: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
+                    info: 'bg-zinc-900/95 border-blue-500/40 text-blue-200'
+                };
+                const el = document.createElement('div');
+                el.className = `pointer-events-auto toast-in flex items-start gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md ${styles[type] || styles.info}`;
+                el.innerHTML = `<span class="flex-1 leading-relaxed">${msg}</span><button type="button" class="opacity-60 hover:opacity-100 text-base leading-none" aria-label="Dismiss">&times;</button>`;
+                el.querySelector('button').addEventListener('click', () => el.remove());
+                container.appendChild(el);
+                setTimeout(() => { if (el.parentNode) el.remove(); }, 4500);
+            }
+
+            // ============================================================
+            // 4. Data Fetching
+            // ============================================================
+            async function fetchData(notify = false) {
+                const icon = document.getElementById('refresh-icon');
+                if (icon) icon.classList.add('animate-spin');
+
+                if (config.mode === 'demo') {
+                    await new Promise(r => setTimeout(r, 200));
+                    loadDemoData();
+                    if (notify) showToast('Demo data refreshed', 'success');
+                } else {
+                    loadDemoData();
+                    const failed = [];
+
+                    if (config.sonarr_url && config.sonarr_key) {
+                        try {
+                            const base = config.sonarr_url.replace(/\/$/, '');
+                            const headers = { 'X-Api-Key': config.sonarr_key };
+                            const [seriesRes, miRes] = await Promise.all([
+                                fetch(`${base}/api/v3/series`, { headers }),
+                                fetch(`${base}/api/v3/manualimport?folder=${encodeURIComponent(config.sonarr_folder || '/downloads/tv')}&filterExistingFiles=true`, { headers })
+                            ]);
+                            if (seriesRes.ok) {
+                                const sData = await seriesRes.json();
+                                state.sonarrSeries = sData.map(s => ({ id: s.id, title: s.title, year: s.year, episodes: [] }));
+                            }
+                            if (miRes.ok) {
+                                const miData = await miRes.json();
+                                const liveImports = miData
+                                    .filter(f => f.rejections && f.rejections.length > 0)
+                                    .map((f, idx) => ({
+                                        id: `live-s-${idx}`,
+                                        service: 'sonarr',
+                                        filename: f.name || f.relativePath || 'Unknown file',
+                                        path: f.path || '',
+                                        size: formatBytes(f.size || 0),
+                                        quality: f.quality?.quality?.name || 'WEB-DL-1080p',
+                                        language: (f.languages && f.languages[0]?.name) || 'English',
+                                        releaseGroup: f.releaseGroup || '',
+                                        reasons: (f.rejections || []).map(r => r.reason || 'Mismatch'),
+                                        suggestedSeriesId: f.series?.id || ''
+                                    }));
+                                if (liveImports.length > 0) {
+                                    state.manualImports = [
+                                        ...state.manualImports.filter(x => x.service !== 'sonarr'),
+                                        ...liveImports
+                                    ];
+                                }
+                            }
+                        } catch (err) {
+                            failed.push('Sonarr');
+                        }
+                    }
+
+                    if (config.radarr_url && config.radarr_key) {
+                        try {
+                            const base = config.radarr_url.replace(/\/$/, '');
+                            const headers = { 'X-Api-Key': config.radarr_key };
+                            const [movRes, miRes] = await Promise.all([
+                                fetch(`${base}/api/v3/movie`, { headers }),
+                                fetch(`${base}/api/v3/manualimport?folder=${encodeURIComponent(config.radarr_folder || '/downloads/movies')}&filterExistingFiles=true`, { headers })
+                            ]);
+                            if (movRes.ok) {
+                                const mData = await movRes.json();
+                                state.radarrMovies = mData.map(m => ({ id: m.id, title: m.title, year: m.year }));
+                            }
+                            if (miRes.ok) {
+                                const miData = await miRes.json();
+                                const liveImports = miData
+                                    .filter(f => f.rejections && f.rejections.length > 0)
+                                    .map((f, idx) => ({
+                                        id: `live-r-${idx}`,
+                                        service: 'radarr',
+                                        filename: f.name || f.relativePath || 'Unknown file',
+                                        path: f.path || '',
+                                        size: formatBytes(f.size || 0),
+                                        quality: f.quality?.quality?.name || 'Bluray-1080p',
+                                        language: (f.languages && f.languages[0]?.name) || 'English',
+                                        releaseGroup: f.releaseGroup || '',
+                                        reasons: (f.rejections || []).map(r => r.reason || 'Mismatch'),
+                                        suggestedMovieId: f.movie?.id || ''
+                                    }));
+                                if (liveImports.length > 0) {
+                                    state.manualImports = [
+                                        ...state.manualImports.filter(x => x.service !== 'radarr'),
+                                        ...liveImports
+                                    ];
+                                }
+                            }
+                        } catch (err) {
+                            failed.push('Radarr');
+                        }
+                    }
+
+                    if (config.sabnzbd_url && config.sabnzbd_key) {
+                        try {
+                            // Plain, headerless GET request to avoid CORS preflight rejection from SABnzbd
+                            const cleanSabUrl = config.sabnzbd_url.replace(/\/+$/, '').replace(/\/api$/i, '');
+                            const [qRes, hRes] = await Promise.all([
+                                fetch(`${cleanSabUrl}/api?mode=queue&output=json&apikey=${encodeURIComponent(config.sabnzbd_key)}`),
+                                fetch(`${cleanSabUrl}/api?mode=history&output=json&apikey=${encodeURIComponent(config.sabnzbd_key)}`)
+                            ]);
+                            if (!qRes.ok || !hRes.ok) throw new Error('SABnzbd HTTP error');
+                            const qData = await qRes.json();
+                            const hData = await hRes.json();
+                            if (qData.queue) {
+                                state.stats.speed = qData.queue.speed || state.stats.speed;
+                                const slots = (qData.queue.slots || []).map(slot => ({
+                                    id: `sab-${slot.nzo_id}`,
+                                    service: 'sabnzbd',
+                                    title: slot.filename,
+                                    progress: Number(slot.percentage) || 0,
+                                    status: slot.status || 'Downloading',
+                                    size: slot.size || '--',
+                                    eta: slot.timeleft || '--'
+                                }));
+                                state.queue = [...slots, ...state.queue.filter(x => x.service !== 'sabnzbd')];
+                            }
+                            if (hData.history && hData.history.slots) {
+                                state.sabHistory = hData.history.slots.slice(0, 25).map(slot => ({
+                                    id: `sabh-${slot.nzo_id}`,
+                                    name: slot.name,
+                                    category: slot.category || 'default',
+                                    size: slot.size || '--',
+                                    duration: slot.download_time ? `${Math.floor(slot.download_time / 60)}m ${slot.download_time % 60}s` : '--',
+                                    status: slot.status === 'Completed' ? 'Completed' : 'Failed',
+                                    importStatus: slot.status === 'Completed' ? 'Imported' : 'Failed',
+                                    date: slot.completed ? new Date(slot.completed * 1000).toLocaleString() : 'Recent'
+                                }));
+                            }
+                        } catch (err) {
+                            failed.push('SABnzbd');
+                        }
+                    }
+
+                    if (failed.length > 0) {
+                        showToast(`Could not reach ${failed.join(', ')}. Showing fallback data where unavailable.`, 'warning');
+                    } else if (notify) {
+                        showToast('Live API data refreshed', 'success');
+                    }
+                }
+
+                const lastSyncedEl = document.getElementById('last-synced');
+                if (lastSyncedEl) lastSyncedEl.textContent = `Last synced: ${new Date().toLocaleTimeString()}`;
+                if (icon) icon.classList.remove('animate-spin');
+                renderAll();
+            }
+
+            async function scanFolder(target = 'both') {
+                const tvInput = document.getElementById('scan-tv-folder-input');
+                const moviesInput = document.getElementById('scan-movies-folder-input');
+                const tvFolder = (tvInput && tvInput.value.trim()) || config.sonarr_folder || '/downloads/tv';
+                const moviesFolder = (moviesInput && moviesInput.value.trim()) || config.radarr_folder || '/downloads/movies';
+
+                config.sonarr_folder = tvFolder;
+                config.radarr_folder = moviesFolder;
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch (e) {}
+
+                const scanTV = target === 'tv' || target === 'both';
+                const scanMovies = target === 'movies' || target === 'both';
+
+                if (config.mode === 'demo') {
+                    const sec = new Date().getSeconds();
+                    let found = 0;
+                    if (scanTV) {
+                        state.manualImports.unshift({
+                            id: `mi-scan-tv-${Date.now()}`,
+                            service: 'sonarr',
+                            filename: `Scanned.TV.Show.S02E${String(sec % 12 + 1).padStart(2, '0')}.1080p.WEB-DL.DDP5.1-NTb.mkv`,
+                            path: `${tvFolder.replace(/[\\/]+$/, '')}/Scanned.TV.Show.S02E${String(sec % 12 + 1).padStart(2, '0')}.1080p.WEB-DL.DDP5.1-NTb.mkv`,
+                            size: '3.24 GB',
+                            quality: 'WEB-DL-1080p',
+                            language: 'English',
+                            releaseGroup: 'NTb',
+                            reasons: ['Unable to parse episode', 'TV folder scan mismatch'],
+                            suggestedSeriesId: 103
+                        });
+                        found++;
+                    }
+                    if (scanMovies) {
+                        state.manualImports.unshift({
+                            id: `mi-scan-mov-${Date.now() + 1}`,
+                            service: 'radarr',
+                            filename: `Scanned.Movie.${2024 + (sec % 2)}.2160p.UHD.BluRay.x265-FLUX.mkv`,
+                            path: `${moviesFolder.replace(/[\\/]+$/, '')}/Scanned.Movie.${2024 + (sec % 2)}.2160p.UHD.BluRay.x265-FLUX.mkv`,
+                            size: '18.6 GB',
+                            quality: 'Bluray-2160p',
+                            language: 'English',
+                            releaseGroup: 'FLUX',
+                            reasons: ['Year mismatch', 'Movie folder scan mismatch'],
+                            suggestedMovieId: 205
+                        });
+                        found++;
+                    }
+                    const label = target === 'tv' ? escapeHtml(tvFolder) : target === 'movies' ? escapeHtml(moviesFolder) : `${escapeHtml(tvFolder)} & ${escapeHtml(moviesFolder)}`;
+                    showToast(`Scanned <strong>${label}</strong> — found ${found} new mismatched file(s).`, 'success');
+                    renderAll();
+                } else {
+                    const failed = [];
+                    if (scanTV && config.sonarr_url && config.sonarr_key) {
+                        try {
+                            const base = config.sonarr_url.replace(/\/$/, '');
+                            const headers = { 'X-Api-Key': config.sonarr_key };
+                            const miRes = await fetch(`${base}/api/v3/manualimport?folder=${encodeURIComponent(tvFolder)}&filterExistingFiles=true`, { headers });
+                            if (!miRes.ok) throw new Error(`HTTP ${miRes.status}`);
+                            const miData = await miRes.json();
+                            const liveImports = miData
+                                .filter(f => f.rejections && f.rejections.length > 0)
+                                .map((f, idx) => ({
+                                    id: `live-s-${Date.now()}-${idx}`,
+                                    service: 'sonarr',
+                                    filename: f.name || f.relativePath || 'Unknown file',
+                                    path: f.path || '',
+                                    size: formatBytes(f.size || 0),
+                                    quality: f.quality?.quality?.name || 'WEB-DL-1080p',
+                                    language: (f.languages && f.languages[0]?.name) || 'English',
+                                    releaseGroup: f.releaseGroup || '',
+                                    reasons: (f.rejections || []).map(r => r.reason || 'Mismatch'),
+                                    suggestedSeriesId: f.series?.id || ''
+                                }));
+                            state.manualImports = [
+                                ...state.manualImports.filter(x => x.service !== 'sonarr'),
+                                ...liveImports
+                            ];
+                        } catch (err) {
+                            failed.push('Sonarr TV folder');
+                        }
+                    }
+                    if (scanMovies && config.radarr_url && config.radarr_key) {
+                        try {
+                            const base = config.radarr_url.replace(/\/$/, '');
+                            const headers = { 'X-Api-Key': config.radarr_key };
+                            const miRes = await fetch(`${base}/api/v3/manualimport?folder=${encodeURIComponent(moviesFolder)}&filterExistingFiles=true`, { headers });
+                            if (!miRes.ok) throw new Error(`HTTP ${miRes.status}`);
+                            const miData = await miRes.json();
+                            const liveImports = miData
+                                .filter(f => f.rejections && f.rejections.length > 0)
+                                .map((f, idx) => ({
+                                    id: `live-r-${Date.now()}-${idx}`,
+                                    service: 'radarr',
+                                    filename: f.name || f.relativePath || 'Unknown file',
+                                    path: f.path || '',
+                                    size: formatBytes(f.size || 0),
+                                    quality: f.quality?.quality?.name || 'Bluray-1080p',
+                                    language: (f.languages && f.languages[0]?.name) || 'English',
+                                    releaseGroup: f.releaseGroup || '',
+                                    reasons: (f.rejections || []).map(r => r.reason || 'Mismatch'),
+                                    suggestedMovieId: f.movie?.id || ''
+                                }));
+                            state.manualImports = [
+                                ...state.manualImports.filter(x => x.service !== 'radarr'),
+                                ...liveImports
+                            ];
+                        } catch (err) {
+                            failed.push('Radarr Movies folder');
+                        }
+                    }
+                    renderAll();
+                    if (failed.length > 0) {
+                        showToast(`Scan failed for ${failed.join(', ')}. Check URL, API key, and CORS.`, 'warning');
+                    } else {
+                        showToast(`Scanned ${target === 'both' ? 'TV & Movies folders' : target === 'tv' ? 'TV folder' : 'Movies folder'} via Live API.`, 'success');
+                    }
+                }
+            }
+
+            // ============================================================
+            // 5. Render Views
+            // ============================================================
+            function renderOverview() {
+                const blocked = state.manualImports.slice(0, 3);
+                const recent = state.sabHistory.slice(0, 4);
+                return `
+                    <div class="space-y-6">
+                        <!-- Summary Cards -->
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+                                <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Download Speed</p>
+                                <p class="text-2xl font-bold text-cyan-400 font-mono mt-1.5">${escapeHtml(state.stats.speed)}</p>
+                                <p class="text-[11px] text-zinc-400 mt-1">SABnzbd active</p>
+                            </div>
+                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+                                <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Active Queue</p>
+                                <p class="text-2xl font-bold text-white mt-1.5">${state.queue.length}</p>
+                                <p class="text-[11px] text-zinc-400 mt-1">Across all *Arr apps</p>
+                            </div>
+                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 cursor-pointer hover:border-rose-500/40 transition-colors" data-action="go-tab" data-tab="manual-import">
+                                <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Manual Import</p>
+                                <p class="text-2xl font-bold ${state.manualImports.length > 0 ? 'text-rose-400' : 'text-emerald-400'} mt-1.5">${state.manualImports.length}</p>
+                                <p class="text-[11px] text-zinc-400 mt-1">${state.manualImports.length > 0 ? 'Mismatched files' : 'All clear'}</p>
+                            </div>
+                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+                                <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Disk Free</p>
+                                <p class="text-2xl font-bold text-white font-mono mt-1.5">${(state.stats.diskFreeGB / 1024).toFixed(1)} TB</p>
+                                <p class="text-[11px] text-zinc-400 mt-1">Media storage</p>
+                            </div>
+                        </div>
+
+                        <!-- Dual Folder Path Scanners (TV / Sonarr & Movies / Radarr) -->
+                        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div class="space-y-1.5">
+                                    <label for="scan-tv-folder-input" class="flex items-center gap-1.5 text-[11px] font-semibold text-blue-400">
+                                        <i data-lucide="tv" class="w-3.5 h-3.5"></i>
+                                        TV / Sonarr Folder Path
+                                    </label>
+                                    <input
+                                        id="scan-tv-folder-input"
+                                        type="text"
+                                        value="${escapeHtml(config.sonarr_folder || '/downloads/tv')}"
+                                        placeholder="/downloads/tv"
+                                        class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+                                    >
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label for="scan-movies-folder-input" class="flex items-center gap-1.5 text-[11px] font-semibold text-amber-400">
+                                        <i data-lucide="film" class="w-3.5 h-3.5"></i>
+                                        Movies / Radarr Folder Path
+                                    </label>
+                                    <input
+                                        id="scan-movies-folder-input"
+                                        type="text"
+                                        value="${escapeHtml(config.radarr_folder || '/downloads/movies')}"
+                                        placeholder="/downloads/movies"
+                                        class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-amber-500"
+                                    >
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" data-action="scan-tv" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-500/15 hover:bg-blue-500 text-blue-400 hover:text-zinc-950 border border-blue-500/30 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap">
+                                    <i data-lucide="tv" class="w-3.5 h-3.5"></i>
+                                    Scan TV
+                                </button>
+                                <button type="button" data-action="scan-movies" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500 text-amber-400 hover:text-zinc-950 border border-amber-500/30 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap">
+                                    <i data-lucide="film" class="w-3.5 h-3.5"></i>
+                                    Scan Movies
+                                </button>
+                                <button type="button" data-action="scan-folder" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-500 hover:bg-blue-400 text-zinc-950 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap">
+                                    <i data-lucide="folder-search" class="w-4 h-4"></i>
+                                    Scan Both
+                                </button>
+                                ${selectedBulkIds.size > 0 ? `
+                                    <button type="button" data-action="batch-import" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-colors whitespace-nowrap">
+                                        Batch Import Selected (${selectedBulkIds.size})
+                                    </button>
+                                    <button type="button" data-action="bulk-ignore" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40 hover:bg-rose-500 hover:text-white transition-all whitespace-nowrap">
+                                        Ignore (${selectedBulkIds.size})
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                        <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400"></i>
+                                        Mismatched Imports Needing Action
+                                    </h3>
+                                    <button type="button" data-action="go-tab" data-tab="manual-import" class="text-xs font-medium text-blue-400 hover:text-blue-300">View all (${state.manualImports.length}) &rarr;</button>
+                                </div>
+                                ${blocked.length === 0 ? `
+                                    <div class="py-8 text-center text-xs text-zinc-500">All clear! No mismatched files awaiting manual import.</div>
+                                ` : `
+                                    <div class="space-y-3">
+                                        ${blocked.map(item => `
+                                            <div class="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800 flex items-center justify-between gap-3">
+                                                <div class="min-w-0 flex-1">
+                                                    <div class="flex items-center gap-2 mb-1">
+                                                        ${serviceBadge(item.service)}
+                                                        <span class="text-[11px] text-zinc-500">${escapeHtml(item.size)}</span>
+                                                    </div>
+                                                    <p class="text-xs font-mono text-zinc-200 truncate" title="${escapeHtml(item.filename)}">${escapeHtml(item.filename)}</p>
+                                                    <p class="text-[11px] text-rose-400 mt-1 truncate">${escapeHtml(item.reasons[0] || 'Mismatch')}</p>
+                                                </div>
+                                                <button type="button" data-action="open-import" data-id="${escapeHtml(item.id)}" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white border border-rose-500/30 transition-all">
+                                                    Map &amp; Import
+                                                </button>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                `}
+                            </div>
+
+                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                        <i data-lucide="history" class="w-4 h-4 text-cyan-400"></i>
+                                        Recent SABnzbd Activity
+                                    </h3>
+                                    <button type="button" data-action="go-tab" data-tab="history" class="text-xs font-medium text-blue-400 hover:text-blue-300">Full history &rarr;</button>
+                                </div>
+                                <div class="divide-y divide-zinc-800/80">
+                                    ${recent.map(h => `
+                                        <div class="py-3 flex items-center justify-between gap-3">
+                                            <div class="min-w-0">
+                                                <p class="text-xs font-medium text-zinc-200 truncate" title="${escapeHtml(h.name)}">${escapeHtml(h.name)}</p>
+                                                <p class="text-[11px] text-zinc-500 mt-0.5">${escapeHtml(h.size)} &bull; ${escapeHtml(h.date)}</p>
+                                            </div>
+                                            ${statusBadge(h.importStatus)}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            function renderQueue() {
+                const items = state.queue.filter(q => matchesSearch(q.title) || matchesSearch(q.service));
+                return `
+                    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h2 class="text-base font-bold text-white">Active Queues &amp; Imports</h2>
+                                <p class="text-xs text-zinc-400">Combined activity across Sonarr, Radarr, Lidarr, Readarr &amp; SABnzbd</p>
+                            </div>
+                            <span class="text-xs font-semibold text-zinc-400">${items.length} item(s)</span>
+                        </div>
+
+                        ${items.length === 0 ? `<div class="py-10 text-center text-xs text-zinc-500">No queue items match your search.</div>` : `
+                            <div class="space-y-3">
+                                ${items.map(q => `
+                                    <div class="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2.5">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                                ${serviceBadge(q.service)}
+                                                <p class="text-xs font-semibold text-zinc-100 truncate" title="${escapeHtml(q.title)}">${escapeHtml(q.title)}</p>
+                                            </div>
+                                            <div class="flex items-center gap-2 shrink-0">
+                                                ${statusBadge(q.status)}
+                                                ${q.manualImportId ? `
+                                                    <button type="button" data-action="open-import" data-id="${escapeHtml(q.manualImportId)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-500 hover:bg-blue-400 text-zinc-950 transition-colors">
+                                                        Manual Import
+                                                    </button>
+                                                ` : `
+                                                    <button type="button" data-action="remove-queue" data-id="${escapeHtml(q.id)}" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-zinc-800 hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400 transition-colors" title="Remove from queue">
+                                                        Remove
+                                                    </button>
+                                                `}
+                                            </div>
+                                        </div>
+                                        <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+                                            <div class="h-full rounded-full transition-all duration-500 ${q.status === 'Import Blocked' ? 'bg-rose-500' : 'bg-gradient-to-r from-cyan-500 to-blue-500 progress-striped'}" style="width: ${Number(q.progress) || 0}%"></div>
+                                        </div>
+                                        <div class="flex items-center justify-between text-[11px] text-zinc-400 font-mono">
+                                            <span>${escapeHtml(q.size)} &bull; ${Number(q.progress) || 0}%</span>
+                                            <span>ETA: ${escapeHtml(q.eta)}</span>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `}
+                    </div>
+                `;
+            }
+
+            function renderManualImport() {
+                const filters = ['All', 'Sonarr', 'Radarr'];
+                const items = state.manualImports.filter(item => {
+                    const matchSvc = importServiceFilter === 'All' || item.service.toLowerCase() === importServiceFilter.toLowerCase();
+                    const matchText = matchesSearch(item.filename) || matchesSearch(item.path) || matchesSearch(item.reasons.join(' '));
+                    return matchSvc && matchText;
+                });
+
+                const allSelected = items.length > 0 && items.every(i => selectedBulkIds.has(i.id));
+
+                return `
+                    <div class="space-y-5">
+                        <!-- Folder Scanner & Filters -->
+                        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-4">
+                                <div>
+                                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                        <i data-lucide="folder-input" class="w-5 h-5 text-rose-400"></i>
+                                        Manual Import Queue
+                                    </h2>
+                                    <p class="text-xs text-zinc-400 mt-1">Resolve mismatched downloads by mapping them directly to a Sonarr Show/Episode or Radarr Movie.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    ${filters.map(f => `
+                                        <button type="button" data-action="filter-import" data-filter="${f}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${importServiceFilter === f ? 'bg-white text-zinc-950' : 'bg-zinc-800 text-zinc-400 hover:text-white border border-zinc-700'}">
+                                            ${f}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <!-- Folder Path Scanner -->
+                            <div class="flex flex-col sm:flex-row gap-2.5 pt-3 border-t border-zinc-800">
+                                <input
+                                    id="scan-folder-input"
+                                    type="text"
+                                    value="${escapeHtml(config.import_folder)}"
+                                    placeholder="/downloads/complete"
+                                    class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+                                >
+                                <button type="button" data-action="scan-folder" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-500 hover:bg-blue-400 text-zinc-950 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap">
+                                    <i data-lucide="folder-search" class="w-4 h-4"></i>
+                                    Scan Folder
+                                </button>
+                                ${selectedBulkIds.size > 0 ? `
+                                    <button type="button" data-action="batch-import" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-colors whitespace-nowrap">
+                                        Batch Import Selected (${selectedBulkIds.size})
+                                    </button>
+                                    <button type="button" data-action="bulk-ignore" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40 hover:bg-rose-500 hover:text-white transition-all whitespace-nowrap">
+                                        Ignore (${selectedBulkIds.size})
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <!-- Mismatched Files Table -->
+                        ${items.length === 0 ? `
+                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-12 text-center space-y-2">
+                                <i data-lucide="check-circle-2" class="w-10 h-10 text-emerald-400 mx-auto"></i>
+                                <h3 class="text-sm font-bold text-white">Import Queue Clear</h3>
+                                <p class="text-xs text-zinc-400">No mismatched files found matching your current filters.</p>
+                            </div>
+                        ` : `
+                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr class="text-[11px] uppercase tracking-wider text-zinc-500 border-b border-zinc-800 bg-zinc-925">
+                                                <th class="p-4 w-10">
+                                                    <input type="checkbox" data-action="select-all-imports" ${allSelected ? 'checked' : ''} class="w-4 h-4 rounded bg-zinc-950 border-zinc-700 text-blue-500 cursor-pointer" title="Select all">
+                                                </th>
+                                                <th class="p-4 font-medium">File Path</th>
+                                                <th class="p-4 font-medium">Source</th>
+                                                <th class="p-4 font-medium">Mismatch Reason</th>
+                                                <th class="p-4 font-medium text-right">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-zinc-800/70 text-xs">
+                                            ${items.map(item => `
+                                                <tr class="hover:bg-zinc-800/30 transition-colors">
+                                                    <td class="p-4">
+                                                        <input type="checkbox" data-action="toggle-bulk" data-id="${escapeHtml(item.id)}" ${selectedBulkIds.has(item.id) ? 'checked' : ''} class="w-4 h-4 rounded bg-zinc-950 border-zinc-700 text-blue-500 cursor-pointer">
+                                                    </td>
+                                                    <td class="p-4 max-w-md">
+                                                        <p class="font-mono text-white font-medium break-all">${escapeHtml(item.filename)}</p>
+                                                        <p class="text-[11px] font-mono text-zinc-500 truncate mt-0.5" title="${escapeHtml(item.path)}">${escapeHtml(item.path)} &bull; ${escapeHtml(item.size)}</p>
+                                                    </td>
+                                                    <td class="p-4 whitespace-nowrap">${serviceBadge(item.service)}</td>
+                                                    <td class="p-4">
+                                                        <div class="flex flex-wrap gap-1.5">
+                                                            ${item.reasons.map(r => `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-500/10 text-rose-400 border border-rose-500/25">${escapeHtml(r)}</span>`).join('')}
+                                                        </div>
+                                                    </td>
+                                                    <td class="p-4 text-right whitespace-nowrap">
+                                                        <div class="inline-flex items-center gap-2">
+                                                            <button type="button" data-action="open-import" data-id="${escapeHtml(item.id)}" class="px-3 py-1.5 rounded-lg text-xs font-bold ${item.service === 'sonarr' ? 'bg-blue-500 hover:bg-blue-400 text-zinc-950' : 'bg-amber-500 hover:bg-amber-400 text-zinc-950'} transition-colors">
+                                                                Map &amp; Import
+                                                            </button>
+                                                            <button type="button" data-action="ignore-import" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-colors">
+                                                                Ignore
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        `}
+                    </div>
+                `;
+            }
+
+            function renderHistory() {
+                const filters = ['All', 'Completed', 'Failed'];
+                const rows = state.sabHistory.filter(h => {
+                    const matchText = matchesSearch(h.name) || matchesSearch(h.category);
+                    const matchStatus = historyStatusFilter === 'All' || h.status === historyStatusFilter;
+                    return matchText && matchStatus;
+                });
+
+                return `
+                    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                <i data-lucide="history" class="w-5 h-5 text-cyan-400"></i>
+                                SABnzbd Download History
+                            </h2>
+                            <div class="flex items-center gap-1.5">
+                                ${filters.map(f => `
+                                    <button type="button" data-action="filter-history" data-filter="${f}" class="px-3 py-1 rounded-lg text-xs font-semibold ${historyStatusFilter === f ? 'bg-cyan-500 text-zinc-950' : 'bg-zinc-800 text-zinc-400 border border-zinc-700 hover:text-white'}">${f}</button>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="text-[11px] uppercase tracking-wider text-zinc-500 border-b border-zinc-800">
+                                        <th class="pb-3 font-medium">Release Name</th>
+                                        <th class="pb-3 font-medium">Category</th>
+                                        <th class="pb-3 font-medium">Size</th>
+                                        <th class="pb-3 font-medium">Duration</th>
+                                        <th class="pb-3 font-medium">Status</th>
+                                        <th class="pb-3 font-medium text-right">Import Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-zinc-800/70 text-xs">
+                                    ${rows.map(r => `
+                                        <tr class="hover:bg-zinc-800/30">
+                                            <td class="py-3 pr-4 font-mono text-zinc-200 max-w-sm truncate" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</td>
+                                            <td class="py-3 pr-4 uppercase text-[11px] text-zinc-400">${escapeHtml(r.category)}</td>
+                                            <td class="py-3 pr-4 text-zinc-300 whitespace-nowrap">${escapeHtml(r.size)}</td>
+                                            <td class="py-3 pr-4 text-zinc-400 font-mono whitespace-nowrap">${escapeHtml(r.duration)}</td>
+                                            <td class="py-3 pr-4 whitespace-nowrap">${statusBadge(r.status)}</td>
+                                            <td class="py-3 text-right whitespace-nowrap">${statusBadge(r.importStatus)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            }
+
+            function renderServices() {
+                return `
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                        ${state.services.map(s => `
+                            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 rounded-xl ${s.bg} border ${s.border} flex items-center justify-center ${s.color} font-bold text-sm">
+                                            ${escapeHtml(s.name.slice(0, 2).toUpperCase())}
+                                        </div>
+                                        <div>
+                                            <h3 class="text-sm font-bold text-white">${escapeHtml(s.name)}</h3>
+                                            <p class="text-[11px] font-mono text-zinc-500">${escapeHtml(s.version)}</p>
+                                        </div>
+                                    </div>
+                                    ${statusBadge(s.health)}
+                                </div>
+                                <p class="text-xs text-zinc-400">${escapeHtml(s.detail)}</p>
+                                <div class="pt-3 border-t border-zinc-800 flex items-center justify-between text-xs">
+                                    <span class="text-zinc-500">Queue items</span>
+                                    <span class="font-bold text-white">${s.queue}</span>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            function renderAll() {
+                document.getElementById('side-badge-queue').textContent = state.queue.length;
+                document.getElementById('side-badge-import').textContent = state.manualImports.length;
+                document.getElementById('mob-badge-import').textContent = state.manualImports.length;
+                document.getElementById('side-badge-history').textContent = state.sabHistory.length;
+                document.getElementById('sidebar-speed').textContent = state.stats.speed;
+                document.getElementById('sidebar-disk').textContent = `${(state.stats.diskFreeGB / 1024).toFixed(1)} TB`;
+
+                const badge = document.getElementById('status-badge');
+                const dot = document.getElementById('status-dot');
+                const text = document.getElementById('status-text');
+                const modeLabel = document.getElementById('mode-label');
+                if (config.mode === 'live') {
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                    dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 live-pulse';
+                    text.textContent = 'LIVE API';
+                    modeLabel.textContent = 'Live Mode';
+                } else {
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30';
+                    dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 live-pulse';
+                    text.textContent = 'DEMO MODE';
+                    modeLabel.textContent = 'Demo Mode';
+                }
+
+                document.querySelectorAll('.nav-btn').forEach(btn => {
+                    const isAct = btn.dataset.tab === activeTab;
+                    btn.className = `nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${isAct ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900'}`;
+                });
+                document.querySelectorAll('.mob-nav-btn').forEach(btn => {
+                    const isAct = btn.dataset.tab === activeTab;
+                    btn.className = `mob-nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 ${isAct ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`;
+                });
+
+                const container = document.getElementById('view-container');
+                if (activeTab === 'overview') container.innerHTML = renderOverview();
+                else if (activeTab === 'queue') container.innerHTML = renderQueue();
+                else if (activeTab === 'manual-import') container.innerHTML = renderManualImport();
+                else if (activeTab === 'history') container.innerHTML = renderHistory();
+                else if (activeTab === 'services') container.innerHTML = renderServices();
+
+                refreshIcons();
+            }
+
+            // ============================================================
+            // 6. Manual Import Modal Logic
+            // ============================================================
+            function openManualImportModal(itemIds) {
+                const ids = Array.isArray(itemIds) ? itemIds : [itemIds];
+                activeImportItems = state.manualImports.filter(x => ids.includes(x.id));
+                if (activeImportItems.length === 0) return;
+
+                showPayloadPreview = false;
+                const primary = activeImportItems[0];
+                const isSonarr = primary.service === 'sonarr';
+
+                modalForm = {
+                    seriesId: isSonarr ? (primary.suggestedSeriesId || state.sonarrSeries[0]?.id || '') : '',
+                    seriesSearch: '',
+                    seasonNumber: '',
+                    episodeIds: [],
+                    movieId: !isSonarr ? (primary.suggestedMovieId || state.radarrMovies[0]?.id || '') : '',
+                    movieSearch: '',
+                    quality: primary.quality || 'WEB-DL-1080p',
+                    language: primary.language || 'English',
+                    releaseGroup: primary.releaseGroup || '',
+                    importMode: 'move'
+                };
+
+                if (isSonarr && modalForm.seriesId) {
+                    const ser = state.sonarrSeries.find(s => String(s.id) === String(modalForm.seriesId));
+                    if (ser && ser.episodes.length > 0) modalForm.seasonNumber = ser.episodes[0].season;
+                }
+
+                const iconEl = document.getElementById('mi-modal-icon');
+                iconEl.className = `w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${isSonarr ? 'bg-blue-500/15 border-blue-500/30 text-blue-400' : 'bg-amber-500/15 border-amber-500/30 text-amber-400'}`;
+                iconEl.innerHTML = `<i data-lucide="${isSonarr ? 'tv' : 'film'}" class="w-5 h-5"></i>`;
+
+                document.getElementById('mi-modal-title').textContent = activeImportItems.length > 1
+                    ? `Batch Manual Import (${activeImportItems.length} files)`
+                    : (isSonarr ? 'Manual Import to Sonarr' : 'Manual Import to Radarr');
+                document.getElementById('mi-modal-subtitle').textContent = isSonarr
+                    ? 'Map to a TV Series, Season, and Episode(s)'
+                    : 'Map to a Movie in your Radarr library';
+
+                const btn = document.getElementById('mi-force-btn');
+                btn.className = `flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold shadow-lg transition-all ${isSonarr ? 'bg-blue-500 hover:bg-blue-400 text-zinc-950' : 'bg-amber-500 hover:bg-amber-400 text-zinc-950'}`;
+                document.getElementById('mi-force-btn-text').textContent = isSonarr ? 'Force Import to Sonarr' : 'Force Import to Radarr';
+
+                renderManualImportModalBody();
+                const modal = document.getElementById('manual-import-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                refreshIcons();
+            }
+
+            function closeManualImportModal() {
+                const modal = document.getElementById('manual-import-modal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                activeImportItems = [];
+            }
+
+            function buildManualImportPayload() {
+                if (activeImportItems.length === 0) return {};
+                const isSonarr = activeImportItems[0].service === 'sonarr';
+                const files = activeImportItems.map(item => {
+                    const obj = {
+                        path: item.path,
+                        quality: { quality: { name: modalForm.quality } },
+                        languages: [{ name: modalForm.language }],
+                        releaseGroup: modalForm.releaseGroup || undefined
+                    };
+                    if (isSonarr) {
+                        obj.seriesId = Number(modalForm.seriesId);
+                        obj.episodeIds = modalForm.episodeIds.map(Number);
+                    } else {
+                        obj.movieId = Number(modalForm.movieId);
+                    }
+                    return obj;
+                });
+                return { name: 'ManualImport', files, importMode: modalForm.importMode };
+            }
+
+            function renderPayloadIfOpen() {
+                const pre = document.getElementById('mi-payload-json');
+                if (pre) pre.textContent = JSON.stringify(buildManualImportPayload(), null, 2);
+            }
+
+            function renderManualImportModalBody() {
+                if (activeImportItems.length === 0) return;
+                const primary = activeImportItems[0];
+                const isSonarr = primary.service === 'sonarr';
+                const body = document.getElementById('mi-modal-body');
+
+                let targetHtml = '';
+                if (isSonarr) {
+                    const filteredSeries = state.sonarrSeries.filter(s =>
+                        !modalForm.seriesSearch || s.title.toLowerCase().includes(modalForm.seriesSearch.toLowerCase())
+                    );
+                    const selectedSeries = state.sonarrSeries.find(s => String(s.id) === String(modalForm.seriesId));
+                    const seasons = selectedSeries ? [...new Set(selectedSeries.episodes.map(e => e.season))] : [];
+                    const episodes = selectedSeries ? selectedSeries.episodes.filter(e => !modalForm.seasonNumber || String(e.season) === String(modalForm.seasonNumber)) : [];
+
+                    targetHtml = `
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Search Series</label>
+                                <input type="text" id="mi-series-search" value="${escapeHtml(modalForm.seriesSearch)}" placeholder="Type to filter series..." class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Series (Show)</label>
+                                    <select id="mi-series-select" class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500">
+                                        ${filteredSeries.map(s => `<option value="${s.id}" ${String(s.id) === String(modalForm.seriesId) ? 'selected' : ''}>${escapeHtml(s.title)} (${s.year})</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Season</label>
+                                    <select id="mi-season-select" class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500">
+                                        <option value="">All Seasons</option>
+                                        ${seasons.map(sec => `<option value="${sec}" ${String(sec) === String(modalForm.seasonNumber) ? 'selected' : ''}>Season ${sec}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Select Episode(s) <span class="text-zinc-500 font-normal">(supports multi-episode files)</span></label>
+                                <div class="bg-zinc-950 border border-zinc-800 rounded-xl divide-y divide-zinc-800/80 max-h-48 overflow-y-auto">
+                                    ${episodes.length === 0 ? `<p class="p-4 text-xs text-zinc-500">No episodes found for this selection.</p>` : episodes.map(ep => {
+                                        const checked = modalForm.episodeIds.includes(ep.id);
+                                        return `
+                                            <label class="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-zinc-900 cursor-pointer text-xs">
+                                                <span class="flex items-center gap-3">
+                                                    <input type="checkbox" data-mi-ep="${ep.id}" ${checked ? 'checked' : ''} class="w-4 h-4 rounded bg-zinc-900 border-zinc-700 text-blue-500">
+                                                    <span class="font-mono text-blue-400 font-semibold">S${String(ep.season).padStart(2, '0')}E${String(ep.number).padStart(2, '0')}</span>
+                                                    <span class="text-zinc-200">${escapeHtml(ep.title)}</span>
+                                                </span>
+                                                <span class="text-[11px] text-zinc-500 font-mono shrink-0">${escapeHtml(ep.airDate || '')}</span>
+                                            </label>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    const filteredMovies = state.radarrMovies.filter(m =>
+                        !modalForm.movieSearch || m.title.toLowerCase().includes(modalForm.movieSearch.toLowerCase())
+                    );
+                    targetHtml = `
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Search Movie</label>
+                                <input type="text" id="mi-movie-search" value="${escapeHtml(modalForm.movieSearch)}" placeholder="Type to filter movies..." class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Select Movie</label>
+                                <select id="mi-movie-select" class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                                    ${filteredMovies.map(m => `<option value="${m.id}" ${String(m.id) === String(modalForm.movieId) ? 'selected' : ''}>${escapeHtml(m.title)} (${m.year})</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                body.innerHTML = `
+                    <!-- Selected File(s) -->
+                    <div class="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-2 max-h-36 overflow-y-auto">
+                        ${activeImportItems.map(item => `
+                            <div class="space-y-1 pb-2 last:pb-0 border-b last:border-b-0 border-zinc-800/70">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    ${serviceBadge(item.service)}
+                                    <span class="text-[11px] font-mono text-zinc-400">${escapeHtml(item.size)}</span>
+                                </div>
+                                <p class="text-xs font-mono text-white break-all">${escapeHtml(item.filename)}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    ${targetHtml}
+
+                    <!-- Overrides & Import Mode -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-zinc-800">
+                        <div>
+                            <label class="block text-[11px] font-medium text-zinc-400 mb-1">Quality</label>
+                            <select id="mi-quality-select" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-2 text-xs text-zinc-100">
+                                ${['HDTV-1080p', 'WEB-DL-1080p', 'WEB-DL-2160p', 'Bluray-1080p', 'Bluray-2160p'].map(q => `<option ${modalForm.quality === q ? 'selected' : ''}>${q}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-zinc-400 mb-1">Language</label>
+                            <select id="mi-lang-select" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-2 text-xs text-zinc-100">
+                                ${['English', 'Multi', 'Japanese', 'Spanish', 'French', 'German'].map(l => `<option ${modalForm.language === l ? 'selected' : ''}>${l}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-zinc-400 mb-1">Release Group</label>
+                            <input type="text" id="mi-group-input" value="${escapeHtml(modalForm.releaseGroup)}" placeholder="e.g. NTb" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-2 text-xs font-mono text-zinc-100">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-zinc-400 mb-1">Import Mode</label>
+                            <select id="mi-mode-select" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-2 text-xs text-zinc-100">
+                                <option value="move" ${modalForm.importMode === 'move' ? 'selected' : ''}>Move</option>
+                                <option value="copy" ${modalForm.importMode === 'copy' ? 'selected' : ''}>Copy</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="mi-payload-preview" class="${showPayloadPreview ? '' : 'hidden'} pt-2">
+                        <span class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">POST /api/v3/command Payload</span>
+                        <pre id="mi-payload-json" class="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-mono text-emerald-400 overflow-x-auto max-h-44">${escapeHtml(JSON.stringify(buildManualImportPayload(), null, 2))}</pre>
+                    </div>
+                `;
+
+                // Bind dynamic modal inputs
+                const seriesSearchEl = document.getElementById('mi-series-search');
+                if (seriesSearchEl) {
+                    seriesSearchEl.addEventListener('input', (e) => {
+                        modalForm.seriesSearch = e.target.value;
+                        const pos = e.target.selectionStart;
+                        renderManualImportModalBody();
+                        const newEl = document.getElementById('mi-series-search');
+                        if (newEl) { newEl.focus(); newEl.setSelectionRange(pos, pos); }
+                    });
+                }
+
+                const seriesSel = document.getElementById('mi-series-select');
+                if (seriesSel) {
+                    seriesSel.addEventListener('change', (e) => {
+                        modalForm.seriesId = e.target.value;
+                        const ser = state.sonarrSeries.find(s => String(s.id) === String(modalForm.seriesId));
+                        modalForm.seasonNumber = ser && ser.episodes.length ? ser.episodes[0].season : '';
+                        modalForm.episodeIds = [];
+                        renderManualImportModalBody();
+                    });
+                }
+
+                const seasonSel = document.getElementById('mi-season-select');
+                if (seasonSel) {
+                    seasonSel.addEventListener('change', (e) => {
+                        modalForm.seasonNumber = e.target.value;
+                        modalForm.episodeIds = [];
+                        renderManualImportModalBody();
+                    });
+                }
+
+                body.querySelectorAll('[data-mi-ep]').forEach(cb => {
+                    cb.addEventListener('change', () => {
+                        const epId = Number(cb.dataset.miEp);
+                        if (cb.checked) {
+                            if (!modalForm.episodeIds.includes(epId)) modalForm.episodeIds.push(epId);
+                        } else {
+                            modalForm.episodeIds = modalForm.episodeIds.filter(x => x !== epId);
+                        }
+                        renderPayloadIfOpen();
+                    });
+                });
+
+                const movieSearchEl = document.getElementById('mi-movie-search');
+                if (movieSearchEl) {
+                    movieSearchEl.addEventListener('input', (e) => {
+                        modalForm.movieSearch = e.target.value;
+                        const pos = e.target.selectionStart;
+                        renderManualImportModalBody();
+                        const newEl = document.getElementById('mi-movie-search');
+                        if (newEl) { newEl.focus(); newEl.setSelectionRange(pos, pos); }
+                    });
+                }
+
+                const movieSel = document.getElementById('mi-movie-select');
+                if (movieSel) {
+                    movieSel.addEventListener('change', (e) => {
+                        modalForm.movieId = e.target.value;
+                        renderPayloadIfOpen();
+                    });
+                }
+
+                document.getElementById('mi-quality-select').addEventListener('change', (e) => { modalForm.quality = e.target.value; renderPayloadIfOpen(); });
+                document.getElementById('mi-lang-select').addEventListener('change', (e) => { modalForm.language = e.target.value; renderPayloadIfOpen(); });
+                document.getElementById('mi-group-input').addEventListener('input', (e) => { modalForm.releaseGroup = e.target.value; renderPayloadIfOpen(); });
+                document.getElementById('mi-mode-select').addEventListener('change', (e) => { modalForm.importMode = e.target.value; renderPayloadIfOpen(); });
+            }
+
+            async function executeForceImport() {
+                if (activeImportItems.length === 0) return;
+                const isSonarr = activeImportItems[0].service === 'sonarr';
+
+                if (isSonarr && modalForm.episodeIds.length === 0) {
+                    showToast('Please select at least one episode before forcing import.', 'warning');
+                    return;
+                }
+
+                const btn = document.getElementById('mi-force-btn');
+                const btnText = document.getElementById('mi-force-btn-text');
+                btn.disabled = true;
+                btnText.textContent = 'Importing...';
+
+                const payload = buildManualImportPayload();
+
+                if (config.mode === 'live') {
+                    const url = isSonarr ? config.sonarr_url : config.radarr_url;
+                    const key = isSonarr ? config.sonarr_key : config.radarr_key;
+                    try {
+                        const res = await fetch(`${url.replace(/\/$/, '')}/api/v3/command`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-Api-Key': key },
+                            body: JSON.stringify(payload)
+                        });
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    } catch (err) {
+                        btn.disabled = false;
+                        btnText.textContent = isSonarr ? 'Force Import to Sonarr' : 'Force Import to Radarr';
+                        showToast(`Force import failed (${escapeHtml(err.message)}). Check CORS headers & API key.`, 'error');
+                        return;
+                    }
+                } else {
+                    await new Promise(r => setTimeout(r, 350));
+                }
+
+                const importedIds = new Set(activeImportItems.map(i => i.id));
+                activeImportItems.forEach(item => {
+                    state.sabHistory.unshift({
+                        id: `imp-${Date.now()}-${Math.random()}`,
+                        name: item.filename,
+                        category: item.service === 'sonarr' ? 'tv' : 'movies',
+                        size: item.size,
+                        duration: '00:02',
+                        status: 'Completed',
+                        importStatus: 'Imported',
+                        date: 'Just now'
+                    });
+                    selectedBulkIds.delete(item.id);
+                });
+
+                state.manualImports = state.manualImports.filter(x => !importedIds.has(x.id));
+                state.queue = state.queue.filter(q => !q.manualImportId || !importedIds.has(q.manualImportId));
+
+                btn.disabled = false;
+                closeManualImportModal();
+                showToast(`Force imported ${importedIds.size} file(s) to ${isSonarr ? 'Sonarr' : 'Radarr'}.`, 'success');
+                renderAll();
+            }
+
+            // ============================================================
+            // 7. Settings Modal
+            // ============================================================
+            const settingsServices = [
+                { id: 'sonarr', label: 'Sonarr (v3/v4)', port: '8989', color: 'text-sonarr' },
+                { id: 'radarr', label: 'Radarr (v3/v5)', port: '7878', color: 'text-radarr' },
+                { id: 'lidarr', label: 'Lidarr', port: '8686', color: 'text-lidarr' },
+                { id: 'readarr', label: 'Readarr', port: '8787', color: 'text-readarr' },
+                { id: 'prowlarr', label: 'Prowlarr', port: '9696', color: 'text-prowlarr' },
+                { id: 'sabnzbd', label: 'SABnzbd', port: '8080', color: 'text-sabnzbd' }
+            ];
+
+            function openSettings() {
+                const container = document.getElementById('settings-service-fields');
+                container.innerHTML = settingsServices.map(s => `
+                    <div class="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold ${s.color}">${s.label}</span>
+                            <button type="button" data-test-service="${s.id}" class="text-[11px] font-medium text-zinc-400 hover:text-white underline">Test Connection</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <input type="url" name="${s.id}_url" value="${escapeHtml(config[`${s.id}_url`] || '')}" placeholder="http://localhost:${s.port}" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
+                            <input type="password" name="${s.id}_key" value="${escapeHtml(config[`${s.id}_key`] || '')}" placeholder="API Key" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
+                        </div>
+                        ${s.id === 'sonarr' ? `
+                            <div class="pt-1">
+                                <label class="block text-[11px] font-medium text-zinc-400 mb-1">Default Download Folder (TV)</label>
+                                <input type="text" name="sonarr_folder" value="${escapeHtml(config.sonarr_folder || '/downloads/tv')}" placeholder="/downloads/tv" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-blue-500">
+                            </div>
+                        ` : ''}
+                        ${s.id === 'radarr' ? `
+                            <div class="pt-1">
+                                <label class="block text-[11px] font-medium text-zinc-400 mb-1">Default Download Folder (Movies)</label>
+                                <input type="text" name="radarr_folder" value="${escapeHtml(config.radarr_folder || '/downloads/movies')}" placeholder="/downloads/movies" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-amber-500">
+                            </div>
+                        ` : ''}
+                    </div>
+                `).join('');
+
+                container.querySelectorAll('[data-test-service]').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        const svc = btn.dataset.testService;
+                        const form = document.getElementById('settings-form');
+                        const url = form.elements[`${svc}_url`].value.trim();
+                        if (!url) {
+                            showToast(`Please enter a Base URL for ${svc.toUpperCase()}`, 'warning');
+                            return;
+                        }
+                        if (config.mode === 'demo') {
+                            showToast(`${svc.toUpperCase()} connection test simulated (Demo Mode).`, 'info');
+                            return;
+                        }
+                        showToast(`Testing ${svc.toUpperCase()} at ${escapeHtml(url)}...`, 'info');
+                        try {
+                            const key = form.elements[`${svc}_key`].value.trim();
+                            let res;
+                            if (svc === 'sabnzbd') {
+                                // Plain, headerless GET request to avoid CORS preflight rejection from SABnzbd
+                                const cleanSabUrl = url.replace(/\/+$/, '').replace(/\/api$/i, '');
+                                res = await fetch(`${cleanSabUrl}/api?mode=queue&output=json&apikey=${encodeURIComponent(key)}`);
+                            } else {
+                                res = await fetch(`${url.replace(/\/$/, '')}/api/v3/system/status`, {
+                                    headers: { 'X-Api-Key': key }
+                                });
+                            }
+                            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                            showToast(`${svc.toUpperCase()} connected successfully!`, 'success');
+                        } catch (err) {
+                            showToast(`${svc.toUpperCase()} test failed (${escapeHtml(err.message)}).`, 'error');
+                        }
+                    });
+                });
+
+                const modal = document.getElementById('settings-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            function closeSettings() {
+                const modal = document.getElementById('settings-modal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+
+            function saveSettings() {
+                const form = document.getElementById('settings-form');
+                Object.keys(defaultConfig).forEach(k => {
+                    if (form.elements[k]) config[k] = form.elements[k].value.trim();
+                });
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch (e) {}
+                closeSettings();
+                showToast('Settings saved to localStorage', 'success');
+                fetchData(false);
+            }
+
+            function resetSettings() {
+                config = { ...defaultConfig };
+                try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+                openSettings();
+                showToast('Cleared all saved API keys', 'info');
+            }
+
+            function switchTab(tab) {
+                activeTab = tab;
+                renderAll();
+            }
+
+            // ============================================================
+            // 8. Initialization & Event Delegation
+            // ============================================================
+            document.addEventListener('DOMContentLoaded', () => {
+                // Sidebar & mobile nav buttons
+                document.querySelectorAll('.nav-btn, .mob-nav-btn').forEach(btn => {
+                    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+                });
+
+                // Topbar buttons
+                document.getElementById('mode-toggle').addEventListener('click', () => {
+                    config.mode = config.mode === 'demo' ? 'live' : 'demo';
+                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch (e) {}
+                    showToast(`Switched to ${config.mode === 'live' ? 'Live API Mode' : 'Demo Mode'}`, 'info');
+                    fetchData(false);
+                });
+
+                document.getElementById('refresh-btn').addEventListener('click', () => fetchData(true));
+                document.getElementById('sidebar-settings-btn').addEventListener('click', openSettings);
+                document.getElementById('topbar-settings-btn').addEventListener('click', openSettings);
+
+                // Search bar
+                const searchEl = document.getElementById('global-search');
+                const clearEl = document.getElementById('clear-search');
+                searchEl.addEventListener('input', (e) => {
+                    searchQuery = e.target.value;
+                    clearEl.classList.toggle('hidden', !searchQuery);
+                    renderAll();
+                });
+                clearEl.addEventListener('click', () => {
+                    searchQuery = '';
+                    searchEl.value = '';
+                    clearEl.classList.add('hidden');
+                    renderAll();
+                });
+
+                // Manual Import Modal buttons
+                document.getElementById('mi-close-btn').addEventListener('click', closeManualImportModal);
+                document.getElementById('mi-cancel-btn').addEventListener('click', closeManualImportModal);
+                document.getElementById('mi-force-btn').addEventListener('click', executeForceImport);
+                document.getElementById('mi-payload-toggle').addEventListener('click', () => {
+                    showPayloadPreview = !showPayloadPreview;
+                    const el = document.getElementById('mi-payload-preview');
+                    if (el) el.classList.toggle('hidden', !showPayloadPreview);
+                    renderPayloadIfOpen();
+                });
+
+                // Settings Modal buttons
+                document.getElementById('settings-close-btn').addEventListener('click', closeSettings);
+                document.getElementById('settings-cancel-btn').addEventListener('click', closeSettings);
+                document.getElementById('settings-save-btn').addEventListener('click', saveSettings);
+                document.getElementById('settings-reset-btn').addEventListener('click', resetSettings);
+
+                // Event delegation for dynamically rendered views
+                const viewContainer = document.getElementById('view-container');
+                viewContainer.addEventListener('click', (e) => {
+                    const target = e.target.closest('[data-action]');
+                    if (!target) return;
+                    const action = target.dataset.action;
+
+                    if (action === 'go-tab') {
+                        switchTab(target.dataset.tab);
+                    } else if (action === 'open-import') {
+                        openManualImportModal(target.dataset.id);
+                    } else if (action === 'ignore-import') {
+                        const id = target.dataset.id;
+                        state.manualImports = state.manualImports.filter(x => x.id !== id);
+                        selectedBulkIds.delete(id);
+                        showToast('Item ignored from Manual Import queue', 'info');
+                        renderAll();
+                    } else if (action === 'filter-import') {
+                        importServiceFilter = target.dataset.filter;
+                        renderAll();
+                    } else if (action === 'filter-history') {
+                        historyStatusFilter = target.dataset.filter;
+                        renderAll();
+                    } else if (action === 'scan-tv') {
+                        scanFolder('tv');
+                    } else if (action === 'scan-movies') {
+                        scanFolder('movies');
+                    } else if (action === 'scan-folder') {
+                        scanFolder('both');
+                    } else if (action === 'batch-import') {
+                        if (selectedBulkIds.size > 0) openManualImportModal(Array.from(selectedBulkIds));
+                    } else if (action === 'bulk-ignore') {
+                        const count = selectedBulkIds.size;
+                        state.manualImports = state.manualImports.filter(x => !selectedBulkIds.has(x.id));
+                        selectedBulkIds.clear();
+                        showToast(`Ignored ${count} mismatched item(s)`, 'info');
+                        renderAll();
+                    } else if (action === 'remove-queue') {
+                        const id = target.dataset.id;
+                        state.queue = state.queue.filter(q => q.id !== id);
+                        showToast('Removed item from active queue', 'info');
+                        renderAll();
+                    }
+                });
+
+                viewContainer.addEventListener('change', (e) => {
+                    const target = e.target;
+                    const action = target.dataset.action;
+                    if (action === 'toggle-bulk') {
+                        const id = target.dataset.id;
+                        if (target.checked) selectedBulkIds.add(id);
+                        else selectedBulkIds.delete(id);
+                        renderAll();
+                    } else if (action === 'select-all-imports') {
+                        const items = state.manualImports.filter(item => {
+                            const matchSvc = importServiceFilter === 'All' || item.service.toLowerCase() === importServiceFilter.toLowerCase();
+                            const matchText = matchesSearch(item.filename) || matchesSearch(item.path) || matchesSearch(item.reasons.join(' '));
+                            return matchSvc && matchText;
+                        });
+                        if (target.checked) items.forEach(i => selectedBulkIds.add(i.id));
+                        else items.forEach(i => selectedBulkIds.delete(i.id));
+                        renderAll();
+                    }
+                });
+
+                // Initial load
+                fetchData(false);
+            });
+        })();
+    </script>
+</body>
+</html>
